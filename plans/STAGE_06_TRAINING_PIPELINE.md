@@ -87,6 +87,10 @@ Harden training into a modular, resumable, config-driven pipeline suitable for r
 
 ## 9. Git commits (expected)
 
+
+**Authorship (mandatory):** every commit must be sole-authored by the repository owner. Do not include `Co-authored-by: Cursor`, `Co-authored-by: cursoragent@cursor.com`, or any coding-agent co-author trailer in commit messages.
+
+
 ```text
 feat(training): introduce reproducible training configuration
 feat(training): implement checkpoint save and resume
@@ -102,6 +106,8 @@ test(training): verify resume and seed behavior
 - [ ] Resume works.
 - [ ] Artifacts outside git.
 - [ ] Logs free of secrets.
+
+- [ ] Every commit is sole-authored; no Cursor/agent `Co-authored-by` trailers
 
 ## 11. Potential risks
 

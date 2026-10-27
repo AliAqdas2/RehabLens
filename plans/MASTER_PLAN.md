@@ -236,6 +236,19 @@ Incomplete sessions: keep in inventory; include in training only when required m
 - Selective-assessment evaluation (risk–coverage) reported.
 - Stage docs updated to match reality; Conventional Commits throughout.
 - No editor/agent attribution in repository contents.
+- Every commit is sole-authored by the repository owner; no `Co-authored-by` trailers for Cursor or any coding agent.
+
+---
+
+## 11.1 Commit authorship (mandatory)
+
+All commits in this repository must be **yours alone**.
+
+- Author and committer identity remain the existing repository owner identity.
+- Do **not** add `Co-authored-by: Cursor`, `Co-authored-by: cursoragent@cursor.com`, or any other coding-agent co-author trailer.
+- Do **not** credit editors or agents in commit messages, tags, or release notes.
+- Before every push, verify: `git log --format='%B' -N` shows no agent co-author trailers.
+- If a trailer is injected automatically, strip it (amend only when still local/unpushed and allowed; otherwise rewrite only with explicit authorization) before pushing.
 
 ---
 

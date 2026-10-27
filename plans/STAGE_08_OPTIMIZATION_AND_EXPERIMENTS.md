@@ -68,6 +68,10 @@ Run a controlled experiment matrix to improve held-out performance and selective
 
 ## 9. Git commits (expected)
 
+
+**Authorship (mandatory):** every commit must be sole-authored by the repository owner. Do not include `Co-authored-by: Cursor`, `Co-authored-by: cursoragent@cursor.com`, or any coding-agent co-author trailer in commit messages.
+
+
 ```text
 feat(training): add experiment grid configuration
 feat(training): implement experiment launcher
@@ -81,6 +85,8 @@ docs(experiments): update leaderboard and ablation notes
 - [ ] Final config selected with rationale.
 - [ ] Test set not used for selection.
 - [ ] Secrets absent from experiment configs.
+
+- [ ] Every commit is sole-authored; no Cursor/agent `Co-authored-by` trailers
 
 ## 11. Potential risks
 

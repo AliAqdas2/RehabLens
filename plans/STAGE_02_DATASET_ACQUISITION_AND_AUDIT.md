@@ -99,6 +99,10 @@ Securely obtain the confidential `uco_phyrehab_modal` package, extract it to a p
 
 ## 9. Git commits (expected)
 
+
+**Authorship (mandatory):** every commit must be sole-authored by the repository owner. Do not include `Co-authored-by: Cursor`, `Co-authored-by: cursoragent@cursor.com`, or any coding-agent co-author trailer in commit messages.
+
+
 ```text
 feat(dataset): implement secure google drive download utility
 feat(dataset): add archive extraction helpers
@@ -116,6 +120,8 @@ docs(dataset): add redacted inventory summary
 - [ ] Metadata files read and summarized.
 - [ ] Inventory is subject-aware and notes incompleteness.
 - [ ] Tests pass without real credentials.
+
+- [ ] Every commit is sole-authored; no Cursor/agent `Co-authored-by` trailers
 
 ## 11. Potential risks
 

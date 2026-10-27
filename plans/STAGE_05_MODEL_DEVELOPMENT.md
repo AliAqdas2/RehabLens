@@ -80,6 +80,10 @@ Improve upon the Stage 04 baseline with architectures suited to rehab kinematics
 
 ## 9. Git commits (expected)
 
+
+**Authorship (mandatory):** every commit must be sole-authored by the repository owner. Do not include `Co-authored-by: Cursor`, `Co-authored-by: cursoragent@cursor.com`, or any coding-agent co-author trailer in commit messages.
+
+
 ```text
 feat(model): add temporal window dataset
 feat(model): implement temporal angle regressor
@@ -95,6 +99,8 @@ test(model): validate temporal tensor shapes
 - [ ] Comparison vs baseline documented.
 - [ ] Uncertainty/abstention hooks exist and are tested.
 - [ ] Direction remains pose-feature → angle (+ selective), not a random new task.
+
+- [ ] Every commit is sole-authored; no Cursor/agent `Co-authored-by` trailers
 
 ## 11. Potential risks
 

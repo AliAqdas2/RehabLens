@@ -85,6 +85,10 @@ Turn the audited UCO package into reproducible, subject-aware training artifacts
 
 ## 9. Git commits (expected)
 
+
+**Authorship (mandatory):** every commit must be sole-authored by the repository owner. Do not include `Co-authored-by: Cursor`, `Co-authored-by: cursoragent@cursor.com`, or any coding-agent co-author trailer in commit messages.
+
+
 ```text
 feat(preprocessing): implement 2d pose annotation loader
 feat(preprocessing): add 3d pose annotation parser
@@ -102,6 +106,8 @@ docs(preprocessing): document target definitions and exclusions
 - [ ] Subject splits are disjoint and seeded.
 - [ ] Analysis documents which incomplete sessions remain usable.
 - [ ] Processed outputs gitignored.
+
+- [ ] Every commit is sole-authored; no Cursor/agent `Co-authored-by` trailers
 
 ## 11. Potential risks
 

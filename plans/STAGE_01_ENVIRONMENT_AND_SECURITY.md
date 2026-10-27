@@ -83,6 +83,10 @@ Establish a secure, reproducible development baseline: dependency layout, Modal 
 
 ## 9. Git commits (expected)
 
+
+**Authorship (mandatory):** every commit must be sole-authored by the repository owner. Do not include `Co-authored-by: Cursor`, `Co-authored-by: cursoragent@cursor.com`, or any coding-agent co-author trailer in commit messages.
+
+
 ```text
 chore(security): add env example and secret handling docs
 chore(deps): scaffold ml training dependencies
@@ -101,6 +105,8 @@ docs(security): document pre-commit confidentiality checks
 - [ ] Modal stub has zero hardcoded dataset URLs.
 - [ ] Ignore rules verified for datasets, zips, mp4, checkpoints, `.cursor`.
 - [ ] Stage doc updated with results after execution.
+
+- [ ] Every commit is sole-authored; no Cursor/agent `Co-authored-by` trailers
 
 ## 11. Potential risks
 

@@ -78,6 +78,10 @@ Evaluate models with subject-held-out protocols that match RehabLens claims: ang
 
 ## 9. Git commits (expected)
 
+
+**Authorship (mandatory):** every commit must be sole-authored by the repository owner. Do not include `Co-authored-by: Cursor`, `Co-authored-by: cursoragent@cursor.com`, or any coding-agent co-author trailer in commit messages.
+
+
 ```text
 feat(eval): add angle regression metrics
 feat(eval): implement selective risk coverage curves
@@ -93,6 +97,8 @@ test(eval): cover metrics and selective helpers
 - [ ] Selective metrics computed with cal ≠ test.
 - [ ] Report committed without confidential URLs or raw data.
 - [ ] Reproducible from checkpoint id + config.
+
+- [ ] Every commit is sole-authored; no Cursor/agent `Co-authored-by` trailers
 
 ## 11. Potential risks
 

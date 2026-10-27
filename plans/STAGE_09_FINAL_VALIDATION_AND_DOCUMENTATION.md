@@ -74,6 +74,10 @@ Freeze the selected model/config, re-run final test evaluation once, package rep
 
 ## 9. Git commits (expected)
 
+
+**Authorship (mandatory):** every commit must be sole-authored by the repository owner. Do not include `Co-authored-by: Cursor`, `Co-authored-by: cursoragent@cursor.com`, or any coding-agent co-author trailer in commit messages.
+
+
 ```text
 feat(training): freeze final experiment configuration
 docs(eval): add final evaluation report
@@ -89,6 +93,8 @@ chore(repo): perform confidentiality audit cleanup
 - [ ] Confidentiality audit passed.
 - [ ] Master plan reflects completion state.
 - [ ] No coding-agent / editor attribution in repo.
+
+- [ ] Every commit is sole-authored; no Cursor/agent `Co-authored-by` trailers
 
 ## 11. Potential risks
 
