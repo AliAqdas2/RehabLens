@@ -1,9 +1,51 @@
-# --- Datasets ---
-data/
+# --- Secrets / local config ---
+.env
+.env.*
+!.env.example
+secrets/
+credentials.json
+*.pem
+*.p12
+*.key
+*.mobileprovision
+*.jks
+*.p8
+
+# --- Confidential datasets & media ---
+# Canonical download / extract locations
 datasets/
 dataset/
+data/
 raw/
 processed/
+uco_phyrehab*/
+**/uco_phyrehab*/
+
+# Local legacy DL dump (videos, exports, venvs, large JSON)
+dl/clips_mp4/
+dl/datasets/
+dl/exports/
+dl/dataset_2d.json
+dl/dataset_3d.json
+dl/.venv*/
+dl/pipeline/data/
+dl/pipeline/__pycache__/
+
+# Archives and video
+*.zip
+*.zip.*
+*.7z
+*.rar
+*.tar
+*.tar.gz
+*.tgz
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.webm
+
+# Annotation dumps / large tabular extracts (keep fixtures via exception)
 *.csv
 *.tsv
 *.parquet
@@ -17,8 +59,14 @@ processed/
 *.npy
 !requirements*.txt
 !**/fixtures/**
+!plans/**
+!documentation/**
 
-# --- Model weights / checkpoints ---
+# Pose annotation text dumps if present outside ignored trees
+**/cam*_p2d.txt
+**/p3d.txt
+
+# --- Model weights / checkpoints / experiment artifacts ---
 *.pt
 *.pth
 *.ckpt
@@ -27,7 +75,6 @@ processed/
 *.onnx
 *.tflite
 *.pb
-*.h5
 checkpoints/
 runs/
 outputs/
@@ -38,6 +85,14 @@ lightning_logs/
 tensorboard/
 tb_logs/
 *.log
+artifacts/
+models_modal/
+mediapipe_modal/
+
+# --- Modal / cloud local caches ---
+.modal/
+.modal.toml
+modal_secrets/
 
 # --- Python ---
 __pycache__/
@@ -60,16 +115,15 @@ wheels/
 *.egg-info/
 .installed.cfg
 *.egg
-MANIFEST
 pip-log.txt
 pip-delete-this-directory.txt
 
 # Virtual environments
-.env
 .venv
-env/
+.venv*/
 venv/
 ENV/
+env/
 env.bak/
 venv.bak/
 
@@ -97,9 +151,11 @@ dmypy.json
 .ipynb_checkpoints/
 *.ipynb_checkpoints
 
-# --- IDE / editors ---
+# --- Editor / agent tooling (do not track) ---
 .idea/
 .vscode/
+.cursor/
+.claude/
 *.swp
 *.swo
 *~
@@ -118,27 +174,15 @@ Thumbs.db
 ehthumbs.db
 Desktop.ini
 
-# --- Node / React Native (if applicable) ---
+# --- Node / React Native ---
 node_modules/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .expo/
 .expo-shared/
-*.jks
-*.p8
-*.p12
-*.key
-*.mobileprovision
 *.orig.*
 web-build/
 android/app/build/
 ios/build/
 ios/Pods/
-
-# --- Secrets / local config ---
-.env.*
-!.env.example
-secrets/
-credentials.json
-*.pem
