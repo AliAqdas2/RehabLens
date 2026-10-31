@@ -12,14 +12,18 @@ credentials.json
 *.p8
 
 # --- Confidential datasets & media ---
-# Canonical download / extract locations
-datasets/
-dataset/
-data/
-raw/
-processed/
+# Canonical download / extract locations (anchored to repo root where possible)
+/datasets/
+/dataset/
+/data/
+/raw/
+/processed/
 uco_phyrehab*/
 **/uco_phyrehab*/
+
+# Allow the Python package named dataset/ under ml/
+!ml/rehablens_ml/dataset/
+!ml/rehablens_ml/dataset/**
 
 # Local legacy DL dump (videos, exports, venvs, large JSON)
 dl/clips_mp4/
