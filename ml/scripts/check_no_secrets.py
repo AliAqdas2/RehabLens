@@ -28,6 +28,7 @@ SKIP_DIR_NAMES = {
     "datasets",
     "checkpoints",
     "artifacts",
+    "tests",  # synthetic URL fixtures allowed in unit tests
 }
 
 
