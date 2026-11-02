@@ -1,6 +1,6 @@
 # RehabLens — Master Implementation Plan
 
-**Status:** Stage 01 completed · awaiting authorization for Stage 02  
+**Status:** Stage 02 partially completed (blocked on empty `.env`) · awaiting URL + Stage 02 re-auth or Stage 03 hold  
 **Last updated:** 2026-12-11  
 **Branch:** `master`  
 **Scope of this document:** ML training track on the confidential UCO PhysRehab package (`uco_phyrehab_modal`), aligned with RehabLens selective-assessment goals.
@@ -199,7 +199,7 @@ Incomplete sessions: keep in inventory; include in training only when required m
 | Stage | Document | Depends on | Complexity | Status |
 | --- | --- | --- | --- | --- |
 | 01 | [STAGE_01_ENVIRONMENT_AND_SECURITY.md](./STAGE_01_ENVIRONMENT_AND_SECURITY.md) | — | Low–Med | Completed |
-| 02 | [STAGE_02_DATASET_ACQUISITION_AND_AUDIT.md](./STAGE_02_DATASET_ACQUISITION_AND_AUDIT.md) | 01 + populated `.env` | Med | Planned (blocked on empty `.env`) |
+| 02 | [STAGE_02_DATASET_ACQUISITION_AND_AUDIT.md](./STAGE_02_DATASET_ACQUISITION_AND_AUDIT.md) | 01 + populated `.env` | Med | Partially completed · blocked on empty `.env` |
 | 03 | [STAGE_03_DATA_ANALYSIS_AND_PREPROCESSING.md](./STAGE_03_DATA_ANALYSIS_AND_PREPROCESSING.md) | 02 | Med–High | Planned |
 | 04 | [STAGE_04_BASELINE_MODEL.md](./STAGE_04_BASELINE_MODEL.md) | 03 | Med | Planned |
 | 05 | [STAGE_05_MODEL_DEVELOPMENT.md](./STAGE_05_MODEL_DEVELOPMENT.md) | 04 | High | Planned |
@@ -254,6 +254,6 @@ All commits in this repository must be **yours alone**.
 
 ## 12. Immediate next step
 
-**Stage 01 is complete. Await explicit authorization to execute Stage 02.**
+**Stage 02 tooling is in place but live acquisition is blocked.** Populate local `.env` with `UCO_PHYREHAB_GDRIVE_URL`, re-run `ml/scripts/download_uco_dataset.py`, refresh inventory docs, then authorize either Stage 02 completion follow-up or Stage 03.
 
-Before Stage 02 can succeed, populate local `.env` with the Drive share URL under `UCO_PHYREHAB_GDRIVE_URL` (value never committed). Optionally create Modal Secret `uco-phyrehab` with the same key. Connect a GitHub remote if push history is required.
+Optionally create Modal Secret `uco-phyrehab` with the same key. Connect a GitHub remote if push history is required.
