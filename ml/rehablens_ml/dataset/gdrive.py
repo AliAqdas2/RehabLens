@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 from typing import Callable
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, urljoin, urlparse
 
 import requests
 
@@ -16,11 +16,27 @@ logger = get_logger(__name__)
 _FILE_D_RE = re.compile(r"/file/d/([a-zA-Z0-9_-]+)", re.IGNORECASE)
 _CONFIRM_RE = re.compile(r"confirm=([0-9A-Za-z_-]+)", re.IGNORECASE)
 _FORM_CONFIRM_RE = re.compile(
-    r'name="confirm"\s+value="([0-9A-Za-z_-]+)"', re.IGNORECASE
+    r'name=["\']confirm["\']\s+value=["\']([^"\']+)["\']',
+    re.IGNORECASE,
 )
 _UUID_CONFIRM_RE = re.compile(
-    r'name="uuid"\s+value="([0-9A-Za-z_-]+)"', re.IGNORECASE
+    r'name=["\']uuid["\']\s+value=["\']([^"\']+)["\']',
+    re.IGNORECASE,
 )
+_FORM_ACTION_RE = re.compile(
+    r'<form[^>]*id=["\']download-form["\'][^>]*action=["\']([^"\']+)["\']',
+    re.IGNORECASE,
+)
+_ANY_FORM_ACTION_RE = re.compile(
+    r'<form[^>]*action=["\']([^"\']*(?:uc|download)[^"\']*)["\']',
+    re.IGNORECASE,
+)
+_HIDDEN_INPUT_RE = re.compile(
+    r'<input[^>]*type=["\']hidden["\'][^>]*>',
+    re.IGNORECASE,
+)
+_INPUT_NAME_RE = re.compile(r'name=["\']([^"\']+)["\']', re.IGNORECASE)
+_INPUT_VALUE_RE = re.compile(r'value=["\']([^"\']*)["\']', re.IGNORECASE)
 
 
 class GDriveDownloadError(RuntimeError):
@@ -28,14 +44,7 @@ class GDriveDownloadError(RuntimeError):
 
 
 def parse_drive_file_id(share_url: str) -> str:
-    """
-    Extract a Drive file id from common share URL formats.
-
-    Accepted shapes (value never logged):
-    - .../file/d/<id>/...
-    - .../open?id=<id>
-    - .../uc?id=<id>&export=download
-    """
+    """Extract a Drive file id from common share URL formats (value never logged)."""
     if not share_url or not share_url.strip():
         raise GDriveDownloadError("Empty Google Drive share URL.")
 
@@ -56,24 +65,11 @@ def parse_drive_file_id(share_url: str) -> str:
     )
 
 
-def _is_html_payload(response: requests.Response) -> bool:
-    content_type = response.headers.get("Content-Type", "").lower()
-    if "text/html" in content_type:
-        return True
-    # Peek without consuming entire body when streaming.
-    return False
-
-
 def _extract_confirm_token(html: str) -> tuple[str | None, str | None]:
     confirm = None
-    match = _CONFIRM_RE.search(html)
+    match = _FORM_CONFIRM_RE.search(html) or _CONFIRM_RE.search(html)
     if match:
         confirm = match.group(1)
-    else:
-        match = _FORM_CONFIRM_RE.search(html)
-        if match:
-            confirm = match.group(1)
-
     uuid = None
     match = _UUID_CONFIRM_RE.search(html)
     if match:
@@ -81,10 +77,136 @@ def _extract_confirm_token(html: str) -> tuple[str | None, str | None]:
     return confirm, uuid
 
 
-def _confirm_from_cookies(session: requests.Session) -> str | None:
-    for cookie in session.cookies:
-        if cookie.name.startswith("download_warning"):
-            return cookie.value
+def _parse_hidden_fields(html: str) -> dict[str, str]:
+    fields: dict[str, str] = {}
+    for tag in _HIDDEN_INPUT_RE.findall(html):
+        name_match = _INPUT_NAME_RE.search(tag)
+        value_match = _INPUT_VALUE_RE.search(tag)
+        if not name_match:
+            continue
+        fields[name_match.group(1)] = value_match.group(1) if value_match else ""
+    return fields
+
+
+def _extract_form_action(html: str, base_url: str) -> str | None:
+    match = _FORM_ACTION_RE.search(html) or _ANY_FORM_ACTION_RE.search(html)
+    if not match:
+        return None
+    return urljoin(base_url, match.group(1))
+
+
+def _classify_html_failure(html: str) -> str:
+    lowered = html.lower()
+    if "quota exceeded" in lowered or "quota" in lowered and "exceed" in lowered:
+        return (
+            "Google Drive download quota exceeded for this network. "
+            "Wait and retry, download via Modal, or upload the archive manually."
+        )
+    if "sign in" in lowered or "accounts.google.com" in lowered:
+        return (
+            "Google Drive download requires authentication or the link is not publicly accessible."
+        )
+    if "virus" in lowered or "can't scan" in lowered or "cannot scan" in lowered:
+        return (
+            "Google Drive large-file warning page could not be converted into a binary download."
+        )
+    return "Google Drive returned HTML instead of a binary download."
+
+
+def _is_binary_response(response: requests.Response) -> bool:
+    content_type = response.headers.get("Content-Type", "").lower()
+    disposition = response.headers.get("Content-Disposition", "").lower()
+    if "attachment" in disposition or "filename=" in disposition:
+        return True
+    if content_type.startswith("text/html"):
+        return False
+    if "octet-stream" in content_type or "zip" in content_type:
+        return True
+    return bool(content_type) and not content_type.startswith("text/")
+
+
+def _safe_request(
+    session: requests.Session,
+    method: str,
+    url: str,
+    *,
+    timeout: int,
+    **kwargs,
+) -> requests.Response:
+    try:
+        response = session.request(method, url, timeout=timeout, **kwargs)
+        response.raise_for_status()
+        return response
+    except requests.RequestException as exc:
+        raise GDriveDownloadError(
+            f"Google Drive HTTP request failed ({type(exc).__name__})."
+        ) from None
+
+
+def _write_stream(
+    response: requests.Response,
+    destination: Path,
+    *,
+    chunk_size: int,
+    progress_callback: Callable[[int], None] | None,
+) -> int:
+    bytes_written = 0
+    tmp_path = destination.with_suffix(destination.suffix + ".partial")
+    with tmp_path.open("wb") as handle:
+        for chunk in response.iter_content(chunk_size=chunk_size):
+            if not chunk:
+                continue
+            handle.write(chunk)
+            bytes_written += len(chunk)
+            if progress_callback is not None:
+                progress_callback(bytes_written)
+    with tmp_path.open("rb") as handle:
+        head = handle.read(256).lstrip().lower()
+    if (
+        bytes_written < 1024
+        or head.startswith(b"<!doctype html")
+        or head.startswith(b"<html")
+    ):
+        tmp_path.unlink(missing_ok=True)
+        raise GDriveDownloadError(
+            "Google Drive download body was HTML or suspiciously small."
+        )
+    tmp_path.replace(destination)
+    return bytes_written
+
+
+def _try_stream_download(
+    session: requests.Session,
+    url: str,
+    params: dict[str, str],
+    destination: Path,
+    *,
+    timeout: int,
+    chunk_size: int,
+    progress_callback: Callable[[int], None] | None,
+) -> Path | None:
+    response = _safe_request(
+        session,
+        "get",
+        url,
+        params=params,
+        stream=True,
+        timeout=timeout,
+        allow_redirects=True,
+    )
+    if _is_binary_response(response):
+        nbytes = _write_stream(
+            response,
+            destination,
+            chunk_size=chunk_size,
+            progress_callback=progress_callback,
+        )
+        logger.info(
+            "Finished Google Drive download (bytes=%s, dest=%s)",
+            nbytes,
+            destination.name,
+        )
+        return destination
     return None
 
 
@@ -98,7 +220,7 @@ def download_share_url(
     session: requests.Session | None = None,
 ) -> Path:
     """
-    Download a Drive share link to ``destination`` using the confirm-token flow.
+    Download a Drive share link using the large-file warning form (confirm + uuid).
 
     Logs byte counts and destination basename only — never the URL or file id.
     """
@@ -108,8 +230,14 @@ def download_share_url(
 
     owns_session = session is None
     session = session or requests.Session()
-    base = "https://drive.google.com/uc"
-    params: dict[str, str] = {"export": "download", "id": file_id}
+    session.headers.setdefault(
+        "User-Agent",
+        (
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) "
+            "Chrome/120.0.0.0 Safari/537.36"
+        ),
+    )
 
     logger.info(
         "Starting Google Drive download (credential_source=env, dest=%s)",
@@ -117,56 +245,81 @@ def download_share_url(
     )
 
     try:
-        response = session.get(base, params=params, stream=True, timeout=timeout)
-        response.raise_for_status()
-
-        if "text/html" in response.headers.get("Content-Type", "").lower():
-            html = response.text
-            confirm, uuid = _extract_confirm_token(html)
-            if confirm is None:
-                confirm = _confirm_from_cookies(session)
-            if confirm is None:
-                # Access denied / login wall / quota HTML.
-                lowered = html.lower()
-                if "sign in" in lowered or "accounts.google.com" in lowered:
-                    raise GDriveDownloadError(
-                        "Google Drive download requires authentication or the link is not publicly accessible."
-                    )
-                if "quota" in lowered:
-                    raise GDriveDownloadError(
-                        "Google Drive download blocked by quota limits."
-                    )
-                raise GDriveDownloadError(
-                    "Google Drive returned an HTML confirmation page without a usable confirm token."
-                )
-            params = {"export": "download", "id": file_id, "confirm": confirm}
-            if uuid:
-                params["uuid"] = uuid
-            response = session.get(base, params=params, stream=True, timeout=timeout)
-            response.raise_for_status()
-            if "text/html" in response.headers.get("Content-Type", "").lower():
-                raise GDriveDownloadError(
-                    "Google Drive download still returned HTML after confirmation."
-                )
-
-        bytes_written = 0
-        tmp_path = destination.with_suffix(destination.suffix + ".partial")
-        with tmp_path.open("wb") as handle:
-            for chunk in response.iter_content(chunk_size=chunk_size):
-                if not chunk:
-                    continue
-                handle.write(chunk)
-                bytes_written += len(chunk)
-                if progress_callback is not None:
-                    progress_callback(bytes_written)
-
-        tmp_path.replace(destination)
-        logger.info(
-            "Finished Google Drive download (bytes=%s, dest=%s)",
-            bytes_written,
-            destination.name,
+        # 1) Fetch warning / gate page.
+        warning = _safe_request(
+            session,
+            "get",
+            "https://drive.google.com/uc",
+            params={"export": "download", "id": file_id},
+            stream=False,
+            timeout=timeout,
+            allow_redirects=True,
         )
-        return destination
+        html = warning.text
+        if "quota exceeded" in html.lower():
+            raise GDriveDownloadError(_classify_html_failure(html))
+
+        fields = _parse_hidden_fields(html)
+        confirm, uuid = _extract_confirm_token(html)
+        if confirm is not None:
+            fields.setdefault("confirm", confirm)
+        if uuid is not None:
+            fields.setdefault("uuid", uuid)
+        fields.setdefault("id", file_id)
+        fields.setdefault("export", "download")
+        action = (
+            _extract_form_action(html, warning.url)
+            or "https://drive.usercontent.google.com/download"
+        )
+
+        # 2) Preferred: form action with hidden fields (includes uuid for large files).
+        if fields.get("confirm") or fields.get("uuid"):
+            result = _try_stream_download(
+                session,
+                action,
+                fields,
+                destination,
+                timeout=timeout,
+                chunk_size=chunk_size,
+                progress_callback=progress_callback,
+            )
+            if result is not None:
+                return result
+
+        # 3) Fallbacks.
+        for url, params in (
+            (
+                "https://drive.usercontent.google.com/download",
+                {"id": file_id, "export": "download", "confirm": "t"},
+            ),
+            (
+                "https://drive.google.com/uc",
+                {"export": "download", "id": file_id, "confirm": "t"},
+            ),
+        ):
+            result = _try_stream_download(
+                session,
+                url,
+                params,
+                destination,
+                timeout=timeout,
+                chunk_size=chunk_size,
+                progress_callback=progress_callback,
+            )
+            if result is not None:
+                return result
+
+        # Capture last HTML if fallbacks also returned pages.
+        last = _safe_request(
+            session,
+            "get",
+            "https://drive.usercontent.google.com/download",
+            params={"id": file_id, "export": "download", "confirm": "t"},
+            stream=False,
+            timeout=timeout,
+            allow_redirects=True,
+        )
+        raise GDriveDownloadError(_classify_html_failure(last.text or html))
     finally:
         if owns_session:
             session.close()

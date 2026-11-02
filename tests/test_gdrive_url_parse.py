@@ -47,11 +47,20 @@ def test_extract_confirm_token_from_html() -> None:
 
 
 class _FakeResponse:
-    def __init__(self, *, content_type: str, content: bytes = b"", text: str = "", status: int = 200):
+    def __init__(
+        self,
+        *,
+        content_type: str,
+        content: bytes = b"",
+        text: str = "",
+        status: int = 200,
+        url: str = "https://drive.google.com/uc",
+    ):
         self.headers = {"Content-Type": content_type}
         self._content = content
         self.text = text
         self.status_code = status
+        self.url = url
 
     def raise_for_status(self) -> None:
         if self.status_code >= 400:
@@ -66,27 +75,44 @@ class _FakeSession:
         self._responses = list(responses)
         self.cookies = []
         self.calls = 0
+        self.headers = {}
 
-    def get(self, *args, **kwargs):
+    def request(self, method: str, url: str, **kwargs):
         self.calls += 1
         if not self._responses:
-            raise AssertionError("unexpected GET")
+            raise AssertionError("unexpected request")
         return self._responses.pop(0)
+
+    def get(self, *args, **kwargs):
+        return self.request("GET", args[0] if args else "", **kwargs)
 
     def close(self) -> None:
         return None
 
 
 def test_download_confirm_flow(tmp_path: Path) -> None:
-    html = 'confirm=abcTOKEN&amp; other <input name="confirm" value="abcTOKEN">'
+    html = (
+        '<form id="download-form" action="https://drive.usercontent.google.com/download">'
+        '<input type="hidden" name="confirm" value="abcTOKEN">'
+        '<input type="hidden" name="uuid" value="uuid-1">'
+        '<input type="hidden" name="id" value="TESTFILEIDCONFIRM0001">'
+        '<input type="hidden" name="export" value="download">'
+        "</form>"
+    )
+    zip_bytes = b"PK\x03\x04" + (b"A" * 2048)
     session = _FakeSession(
         [
+            # warning page (non-stream)
             _FakeResponse(content_type="text/html; charset=utf-8", text=html),
-            _FakeResponse(content_type="application/zip", content=b"PK\x03\x04FAKEZIP"),
+            # binary follow-up
+            _FakeResponse(
+                content_type="application/octet-stream",
+                content=zip_bytes,
+                url="https://drive.usercontent.google.com/download",
+            ),
         ]
     )
     dest = tmp_path / "dataset.zip"
-    # Synthetic share URL — not a real credential.
     out = download_share_url(
         "https://drive.google.com/file/d/TESTFILEIDCONFIRM0001/view",
         dest,
@@ -94,4 +120,4 @@ def test_download_confirm_flow(tmp_path: Path) -> None:
     )
     assert out == dest
     assert dest.read_bytes().startswith(b"PK")
-    assert session.calls == 2
+    assert session.calls >= 2
