@@ -2,41 +2,28 @@
 
 Redacted summary for the local confidential package. No share URLs or credentials.
 
-## Acquisition status (Stage 02)
+## Acquisition status (Stage 02 follow-up)
 
-**Blocked:** local `.env` does not define `UCO_PHYREHAB_GDRIVE_URL`, so the confidential archive has not been downloaded or extracted yet.
+**Blocked by Google Drive quota:** `.env` now contains `UCO_PHYREHAB_GDRIVE_URL`, and download tooling (local + Modal Secret `uco-phyrehab`) is wired, but Google returned a **Quota exceeded** HTML page for this share (observed both locally and on Modal egress).
 
-Tooling and parsers were verified against **synthetic fixtures** in unit tests (`tests/test_inventory.py`). Re-run the real inventory after populating `.env`:
+Archive size indicated by headers during a brief successful probe: about **12 GB**.
 
-```bash
-# after setting UCO_PHYREHAB_GDRIVE_URL in .env (never commit .env)
-PYTHONPATH=ml ml/.venv/bin/python ml/scripts/download_uco_dataset.py
-# or, if already extracted:
-PYTHONPATH=ml ml/.venv/bin/python ml/scripts/audit_dataset.py --root datasets/uco_phyrehab_modal
-```
+### What works
 
-This markdown file will then be overwritten with subject/session counts from the real package.
+- Env key loading (no URL logging)
+- File-id parse + large-file warning form handling (`confirm` + `uuid`)
+- Extract/inventory tooling verified on fixtures
+- Modal Secret created for remote jobs
 
-## Expected layout (from project plan)
+### How to unblock
 
-```text
-uco_phyrehab_modal/
-├── README.txt
-├── MANIFEST.json
-├── completeness.csv
-├── exercise_targets.json
-├── PROJECT_CONTEXT.md
-└── clips/subjectXX/YY/{cam*.mp4,cam*_p2d.txt,p3d.txt}
-```
+1. Wait for Google Drive quota to reset, then rerun:
+   `PYTHONPATH=ml ml/.venv/bin/python ml/scripts/download_uco_dataset.py`
+2. Or download the zip manually in a browser and place it at `datasets/uco_phyrehab_modal.zip`, then:
+   `PYTHONPATH=ml ml/.venv/bin/python ml/scripts/download_uco_dataset.py --skip-download`
+3. Or upload the zip to the Modal Volume and extract there.
 
-## Fixture verification (not production counts)
-
-From synthetic package tests:
-
-- Inventory discovers `subject*` / `YY` sessions.
-- Incomplete sessions are flagged (`no_p3d`, missing cameras, etc.).
-- Subject-count warning fires when ≠ 27.
-- Extract + `MANIFEST.json` validation succeeds for zip round-trips.
+After a successful extract, this file will be overwritten with real subject/session counts.
 
 ## Subject-aware split reminder
 

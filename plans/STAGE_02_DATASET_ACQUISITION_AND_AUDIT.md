@@ -1,7 +1,7 @@
 # Stage 02 — Dataset Acquisition and Audit
 
-**Status:** PARTIALLY COMPLETED · **BLOCKED on live download** (empty `.env`)  
-**Authorization:** Executed 2026-12-11
+**Status:** PARTIALLY COMPLETED · **BLOCKED on Google Drive quota** (`.env` populated)  
+**Authorization:** Executed 2026-12-11 · follow-up download attempted same day
 
 ---
 
@@ -32,7 +32,7 @@ Implemented as planned: env-sourced download with confirm-token flow, zip extrac
 
 ## 4. Tasks
 
-1. Confirm `.env` populated — **Blocked** (`ENV_NONEMPTY=False`)
+1. Confirm `.env` populated — **Completed** (`UCO_PHYREHAB_GDRIVE_URL` present; value not logged)
 2. Implement secure Drive download utility — **Completed**
 3. Implement extract + path validation — **Completed**
 4. Implement manifest / completeness parsers — **Completed**
@@ -122,7 +122,7 @@ b741772 feat(dataset): implement secure google drive download utility
   - Inventory markdown is a blocked-status stub rather than real counts.
   - Mid-stage discovery: `dataset/` ignore rule required a gitignore fix commit.
 - **Remaining issues:**
-  - Populate `.env` with `UCO_PHYREHAB_GDRIVE_URL`.
-  - Re-run download + audit; refresh `documentation/dataset_inventory.md`.
+  - Google Drive **Quota exceeded** for this share (local + Modal). Wait/retry, manual browser download into `datasets/uco_phyrehab_modal.zip` + `--skip-download`, or Volume upload.
+  - Re-run inventory after extract succeeds.
   - Configure git remote for push.
-  - Optionally create Modal Secret and run `modal run ml/modal/download_dataset.py` from `ml/`.
+  - Modal Secret `uco-phyrehab` already created.
