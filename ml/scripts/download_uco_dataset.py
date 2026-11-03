@@ -93,7 +93,22 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if not args.skip_download:
             url = settings.require_gdrive_url()
-            download_share_url(url, archive)
+            last_logged = {"n": 0}
+
+            def _progress(n: int) -> None:
+                # Log about every 256 MiB to confirm steady progress without spam.
+                if n - last_logged["n"] >= 256 * 1024 * 1024 or n < 1024 * 1024:
+                    logger.info("download_progress_bytes=%s", n)
+                    last_logged["n"] = n
+
+            download_share_url(
+                url,
+                archive,
+                single_shot=True,
+                timeout=(30, 600),
+                chunk_size=1024 * 1024,
+                progress_callback=_progress,
+            )
         if not archive.is_file():
             logger.error("Archive missing: %s", archive.name)
             return 3

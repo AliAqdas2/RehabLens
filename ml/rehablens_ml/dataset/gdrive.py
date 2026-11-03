@@ -215,14 +215,17 @@ def download_share_url(
     destination: Path,
     *,
     chunk_size: int = 1024 * 1024,
-    timeout: int = 120,
+    timeout: int | tuple[float, float] = (30, 600),
     progress_callback: Callable[[int], None] | None = None,
     session: requests.Session | None = None,
+    single_shot: bool = True,
 ) -> Path:
     """
     Download a Drive share link using the large-file warning form (confirm + uuid).
 
-    Logs byte counts and destination basename only — never the URL or file id.
+    By default ``single_shot=True``: one warning-page fetch + one binary stream.
+    No fallback endpoint retries (those burn Drive quota). Logs byte counts and
+    destination basename only — never the URL or file id.
     """
     file_id = parse_drive_file_id(share_url)
     destination = Path(destination)
@@ -240,12 +243,13 @@ def download_share_url(
     )
 
     logger.info(
-        "Starting Google Drive download (credential_source=env, dest=%s)",
+        "Starting Google Drive download (credential_source=env, dest=%s, single_shot=%s)",
         destination.name,
+        single_shot,
     )
 
     try:
-        # 1) Fetch warning / gate page.
+        # 1) Fetch warning / gate page (one request).
         warning = _safe_request(
             session,
             "get",
@@ -256,7 +260,8 @@ def download_share_url(
             allow_redirects=True,
         )
         html = warning.text
-        if "quota exceeded" in html.lower():
+        lowered = html.lower()
+        if "quota exceeded" in lowered or ("quota" in lowered and "exceed" in lowered):
             raise GDriveDownloadError(_classify_html_failure(html))
 
         fields = _parse_hidden_fields(html)
@@ -267,26 +272,30 @@ def download_share_url(
             fields.setdefault("uuid", uuid)
         fields.setdefault("id", file_id)
         fields.setdefault("export", "download")
+        if "confirm" not in fields:
+            fields["confirm"] = "t"
         action = (
             _extract_form_action(html, warning.url)
             or "https://drive.usercontent.google.com/download"
         )
 
-        # 2) Preferred: form action with hidden fields (includes uuid for large files).
-        if fields.get("confirm") or fields.get("uuid"):
-            result = _try_stream_download(
-                session,
-                action,
-                fields,
-                destination,
-                timeout=timeout,
-                chunk_size=chunk_size,
-                progress_callback=progress_callback,
-            )
-            if result is not None:
-                return result
+        # 2) Single continuous binary stream (second request only).
+        result = _try_stream_download(
+            session,
+            action,
+            fields,
+            destination,
+            timeout=timeout,
+            chunk_size=chunk_size,
+            progress_callback=progress_callback,
+        )
+        if result is not None:
+            return result
 
-        # 3) Fallbacks.
+        if single_shot:
+            raise GDriveDownloadError(_classify_html_failure(html))
+
+        # Optional legacy fallbacks (disabled by default to protect quota).
         for url, params in (
             (
                 "https://drive.usercontent.google.com/download",
@@ -309,17 +318,7 @@ def download_share_url(
             if result is not None:
                 return result
 
-        # Capture last HTML if fallbacks also returned pages.
-        last = _safe_request(
-            session,
-            "get",
-            "https://drive.usercontent.google.com/download",
-            params={"id": file_id, "export": "download", "confirm": "t"},
-            stream=False,
-            timeout=timeout,
-            allow_redirects=True,
-        )
-        raise GDriveDownloadError(_classify_html_failure(last.text or html))
+        raise GDriveDownloadError(_classify_html_failure(html))
     finally:
         if owns_session:
             session.close()
