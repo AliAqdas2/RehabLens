@@ -43,6 +43,104 @@ class GDriveDownloadError(RuntimeError):
     """Raised when a Drive download cannot be completed safely."""
 
 
+def download_with_gdown(
+    share_url: str,
+    destination: Path,
+    *,
+    resume: bool = True,
+    speed: float | None = 4 * 1024 * 1024,
+    progress_callback: Callable[[int], None] | None = None,
+    timeout: float | tuple[float, float] | None = (30, 600),
+) -> Path:
+    """
+    Download via ``gdown`` using a parsed file id (never logs the URL/id).
+
+    ``speed`` is an optional bytes/second throttle for a steadier transfer.
+    """
+    try:
+        import gdown
+    except ImportError as exc:  # pragma: no cover - dependency guard
+        raise GDriveDownloadError(
+            "The gdown package is required for dataset download. "
+            "Install it with: pip install gdown"
+        ) from exc
+
+    file_id = parse_drive_file_id(share_url)
+    destination = Path(destination)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+
+    logger.info(
+        "Starting gdown download (credential_source=env, dest=%s, resume=%s, speed=%s)",
+        destination.name,
+        resume,
+        speed,
+    )
+
+    last_logged = {"n": -1}
+
+    def _progress(current: int, total: int | None) -> None:
+        if progress_callback is not None:
+            progress_callback(current)
+            return
+        if current - last_logged["n"] >= 256 * 1024 * 1024 or last_logged["n"] < 0:
+            if total:
+                logger.info(
+                    "gdown_progress_bytes=%s total_hint=%s",
+                    current,
+                    total,
+                )
+            else:
+                logger.info("gdown_progress_bytes=%s", current)
+            last_logged["n"] = current
+
+    try:
+        result = gdown.download(
+            id=file_id,
+            output=str(destination),
+            quiet=True,
+            resume=resume,
+            speed=speed,
+            use_cookies=True,
+            retries=0,
+            timeout=timeout,
+            progress=_progress,
+        )
+    except Exception as exc:  # noqa: BLE001 - normalize gdown failures
+        message = str(exc)
+        lowered = message.lower()
+        if "too many users" in lowered or "quota" in lowered:
+            raise GDriveDownloadError(
+                "Google Drive download quota exceeded for this file. "
+                "Wait and retry, or place the archive manually and use --skip-download."
+            ) from None
+        raise GDriveDownloadError(
+            f"gdown download failed ({type(exc).__name__})."
+        ) from None
+
+    if not result:
+        raise GDriveDownloadError("gdown returned no output path (download failed).")
+
+    out = Path(str(result))
+    if not out.is_file() or out.stat().st_size < 1024:
+        raise GDriveDownloadError(
+            "gdown produced a missing or suspiciously small file."
+        )
+    with out.open("rb") as handle:
+        head = handle.read(256).lstrip().lower()
+    if head.startswith(b"<!doctype html") or head.startswith(b"<html"):
+        out.unlink(missing_ok=True)
+        raise GDriveDownloadError(
+            "gdown saved an HTML page instead of the archive (likely quota/warning)."
+        )
+
+    logger.info(
+        "Finished gdown download (bytes=%s, dest=%s)",
+        out.stat().st_size,
+        out.name,
+    )
+    return out
+
+
 def parse_drive_file_id(share_url: str) -> str:
     """Extract a Drive file id from common share URL formats (value never logged)."""
     if not share_url or not share_url.strip():

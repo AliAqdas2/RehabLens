@@ -1,6 +1,7 @@
 # Core (Stage 01+)
 modal>=1.0
 requests>=2.31
+gdown>=5.0
 numpy>=1.26
 pandas>=2.0
 pyyaml>=6.0

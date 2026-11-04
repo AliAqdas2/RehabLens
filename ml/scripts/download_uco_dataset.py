@@ -14,7 +14,11 @@ if str(ROOT / "ml") not in sys.path:
 
 from rehablens_ml.config import ConfigError, load_settings
 from rehablens_ml.dataset.extract import DatasetExtractError, extract_archive
-from rehablens_ml.dataset.gdrive import GDriveDownloadError, download_share_url
+from rehablens_ml.dataset.gdrive import (
+    GDriveDownloadError,
+    download_share_url,
+    download_with_gdown,
+)
 from rehablens_ml.dataset.inventory import build_inventory, write_inventory_outputs
 from rehablens_ml.envfile import load_env_file
 from rehablens_ml.logging_utils import get_logger
@@ -60,6 +64,18 @@ def main(argv: list[str] | None = None) -> int:
         help="Skip download and only extract/inventory an existing archive",
     )
     parser.add_argument(
+        "--downloader",
+        choices=("gdown", "requests"),
+        default="gdown",
+        help="Download backend (default: gdown)",
+    )
+    parser.add_argument(
+        "--speed",
+        type=float,
+        default=4 * 1024 * 1024,
+        help="Optional gdown throttle in bytes/sec (default: 4 MiB/s)",
+    )
+    parser.add_argument(
         "--inventory-md",
         type=Path,
         default=ROOT / "documentation" / "dataset_inventory.md",
@@ -101,14 +117,24 @@ def main(argv: list[str] | None = None) -> int:
                     logger.info("download_progress_bytes=%s", n)
                     last_logged["n"] = n
 
-            download_share_url(
-                url,
-                archive,
-                single_shot=True,
-                timeout=(30, 600),
-                chunk_size=1024 * 1024,
-                progress_callback=_progress,
-            )
+            if args.downloader == "gdown":
+                download_with_gdown(
+                    url,
+                    archive,
+                    resume=True,
+                    speed=args.speed,
+                    progress_callback=_progress,
+                    timeout=(30, 600),
+                )
+            else:
+                download_share_url(
+                    url,
+                    archive,
+                    single_shot=True,
+                    timeout=(30, 600),
+                    chunk_size=1024 * 1024,
+                    progress_callback=_progress,
+                )
         if not archive.is_file():
             logger.error("Archive missing: %s", archive.name)
             return 3

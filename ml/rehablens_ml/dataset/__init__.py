@@ -9,6 +9,7 @@ from rehablens_ml.dataset.extract import (
 from rehablens_ml.dataset.gdrive import (
     GDriveDownloadError,
     download_share_url,
+    download_with_gdown,
     parse_drive_file_id,
 )
 from rehablens_ml.dataset.inventory import build_inventory, inventory_to_markdown
@@ -28,6 +29,7 @@ __all__ = [
     "ManifestData",
     "build_inventory",
     "download_share_url",
+    "download_with_gdown",
     "extract_archive",
     "inventory_to_markdown",
     "load_completeness",
