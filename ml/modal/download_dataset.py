@@ -19,7 +19,7 @@ from rehablens_ml.config import (
     ENV_MODAL_SECRET_NAME,
 )
 from rehablens_ml.dataset.extract import extract_archive
-from rehablens_ml.dataset.gdrive import download_share_url
+from rehablens_ml.dataset.gdrive import download_with_gdown
 from rehablens_ml.dataset.inventory import build_inventory
 from rehablens_ml.logging_utils import get_logger
 
@@ -28,6 +28,8 @@ logger = get_logger(__name__)
 APP_NAME = DEFAULT_MODAL_APP_NAME
 VOLUME_NAME = DEFAULT_MODAL_VOLUME_NAME
 MOUNT = "/data"
+# Steady throttle (~4 MiB/s) to reduce bursty Drive access.
+GDOWN_SPEED_BPS = 4 * 1024 * 1024
 
 
 def _secret_name() -> str:
@@ -42,7 +44,7 @@ uco_secret = modal.Secret.from_name(_secret_name())
 
 image = (
     modal.Image.debian_slim(python_version="3.11")
-    .pip_install("requests", "numpy", "pandas")
+    .pip_install("requests", "numpy", "pandas", "gdown")
     .add_local_python_source("rehablens_ml")
 )
 
@@ -51,7 +53,7 @@ image = (
     image=image,
     secrets=[uco_secret],
     volumes={MOUNT: volume},
-    timeout=60 * 60 * 2,
+    timeout=60 * 60 * 3,
     memory=8192,
 )
 def download_and_extract(*, force: bool = False) -> dict[str, object]:
@@ -79,7 +81,14 @@ def download_and_extract(*, force: bool = False) -> dict[str, object]:
             "detail": f"{ENV_GDRIVE_URL} not present in Modal Secret",
         }
 
-    download_share_url(url, archive)
+    # Resume if a partial/full archive already exists on the Volume.
+    download_with_gdown(
+        url,
+        archive,
+        resume=True,
+        speed=GDOWN_SPEED_BPS,
+        timeout=(30, 600),
+    )
     staging = root / ".extract_uco_phyrehab_modal"
     package_root = extract_archive(archive, staging, clean=True)
     if package.exists():
@@ -110,5 +119,15 @@ def download_and_extract(*, force: bool = False) -> dict[str, object]:
 
 @app.local_entrypoint()
 def main(force: bool = False) -> None:
+    """
+    Prefer: modal run --detach modal/download_dataset.py --force
+
+    --detach keeps the remote job alive if this laptop disconnects/sleeps/powers off.
+    Data lands on Modal Volume ``rehablens-uco`` under /uco_phyrehab_modal/.
+    """
+    logger.info(
+        "Starting Modal dataset job (force=%s). Use --detach so it survives laptop shutdown.",
+        force,
+    )
     result = download_and_extract.remote(force=force)
     logger.info("modal_download_result=%s", result)
