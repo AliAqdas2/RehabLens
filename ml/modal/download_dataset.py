@@ -28,8 +28,8 @@ logger = get_logger(__name__)
 APP_NAME = DEFAULT_MODAL_APP_NAME
 VOLUME_NAME = DEFAULT_MODAL_VOLUME_NAME
 MOUNT = "/data"
-# Steady throttle (~4 MiB/s) to reduce bursty Drive access.
-GDOWN_SPEED_BPS = 4 * 1024 * 1024
+# None = full speed (no gdown throttle).
+GDOWN_SPEED_BPS = None
 
 
 def _secret_name() -> str:
