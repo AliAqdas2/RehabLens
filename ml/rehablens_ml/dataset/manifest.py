@@ -66,7 +66,8 @@ def load_completeness(root: Path) -> CompletenessTable:
     return CompletenessTable(path=path, fieldnames=fieldnames, rows=rows)
 
 
-def load_exercise_targets(root: Path) -> dict[str, Any]:
+def load_exercise_targets_document(root: Path) -> dict[str, Any]:
+    """Load the full exercise_targets.json document (may include vertical metadata)."""
     path = Path(root) / "exercise_targets.json"
     if not path.is_file():
         raise FileNotFoundError(f"Missing exercise_targets.json under {root.name}")
@@ -74,6 +75,18 @@ def load_exercise_targets(root: Path) -> dict[str, Any]:
     if not isinstance(raw, dict):
         raise ValueError("exercise_targets.json must contain a JSON object.")
     return raw
+
+
+def load_exercise_targets(root: Path) -> dict[str, Any]:
+    """
+    Load exercise id → spec mapping.
+
+    Supports nested package layout ``{"vertical": ..., "exercises": {...}}`` and
+    flat maps used by older fixtures.
+    """
+    from rehablens_ml.dataset.targets import normalize_exercise_targets
+
+    return normalize_exercise_targets(load_exercise_targets_document(root))
 
 
 def read_text_metadata(root: Path) -> dict[str, str]:
