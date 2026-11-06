@@ -1,5 +1,14 @@
 """Dataset acquisition, parsing, and inventory utilities."""
 
+from rehablens_ml.dataset.annotations import (
+    AnnotationStatus,
+    Pose2DSequence,
+    Pose3DSequence,
+    SessionPaths,
+    align_frame_lengths,
+    load_p2d,
+    load_p3d,
+)
 from rehablens_ml.dataset.extract import (
     EXPECTED_TOP_LEVEL,
     DatasetExtractError,
@@ -22,11 +31,16 @@ from rehablens_ml.dataset.manifest import (
 )
 
 __all__ = [
+    "AnnotationStatus",
     "EXPECTED_TOP_LEVEL",
     "CompletenessTable",
     "DatasetExtractError",
     "GDriveDownloadError",
     "ManifestData",
+    "Pose2DSequence",
+    "Pose3DSequence",
+    "SessionPaths",
+    "align_frame_lengths",
     "build_inventory",
     "download_share_url",
     "download_with_gdown",
@@ -35,6 +49,8 @@ __all__ = [
     "load_completeness",
     "load_exercise_targets",
     "load_manifest",
+    "load_p2d",
+    "load_p3d",
     "parse_drive_file_id",
     "validate_dataset_root",
 ]

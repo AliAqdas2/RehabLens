@@ -69,6 +69,10 @@ dl/pipeline/__pycache__/
 # Pose annotation text dumps if present outside ignored trees
 **/cam*_p2d.txt
 **/p3d.txt
+# Allow synthetic annotation fixtures used by unit tests
+!tests/fixtures/**
+!tests/fixtures/**/cam*_p2d.txt
+!tests/fixtures/**/p3d.txt
 
 # --- Model weights / checkpoints / experiment artifacts ---
 *.pt
