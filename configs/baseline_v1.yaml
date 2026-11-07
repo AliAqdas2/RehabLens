@@ -1,0 +1,46 @@
+name: baseline_v1
+seed: 42
+splits_path: configs/splits/subjects_v1.json
+exercises:
+  - "01"
+  - "04"
+  - "05"
+  - "09"
+  - "13"
+cameras:
+  - 0
+  - 1
+  - 2
+  - 3
+  - 4
+feature_source: gt2d  # gt2d | mediapipe
+models:
+  - geometric
+  - mlp
+  - gbr
+mlp:
+  hidden_layer_sizes: [128, 64]
+  max_iter: 400
+  alpha: 0.0001
+gbr:
+  n_estimators: 200
+  max_depth: 3
+  learning_rate: 0.05
+smoke:
+  enabled: false
+  subjects:
+    - subject01
+    - subject02
+    - subject03
+    - subject00
+    - subject04
+    - subject05
+  cameras:
+    - 2
+  max_frames_per_clip: 120
+paths:
+  package_root: datasets/uco_phyrehab_modal
+  mediapipe_dir: artifacts/mediapipe
+  metrics_json: artifacts/baseline_v1_metrics.json
+  metrics_markdown: documentation/baseline_results.md
+  checkpoints_dir: artifacts/checkpoints/baseline_v1
