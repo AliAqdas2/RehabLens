@@ -51,6 +51,21 @@ def test_load_p2d_malformed_width() -> None:
     assert seq.n_frames == 0
 
 
+def test_load_p3d_keeps_valid_prefix_when_trailing_corrupt(tmp_path: Path) -> None:
+    path = tmp_path / "p3d.txt"
+    path.write_text(
+        "0 0 0 1 0 0 1 1 0\n"
+        "0 0 0 1 0 0 2 0 0\n"
+        "0\n"
+        "0\n",
+        encoding="utf-8",
+    )
+    seq = load_p3d(path)
+    assert seq.status is AnnotationStatus.OK
+    assert seq.n_frames == 2
+    assert "skipped_bad_lines=2" in seq.message
+
+
 def test_load_p3d_ok_shape() -> None:
     seq = load_p3d(SESSION_00 / "p3d.txt")
     assert seq.status is AnnotationStatus.OK

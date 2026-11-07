@@ -138,34 +138,38 @@ def _parse_numeric_rows(
         )
 
     rows: list[list[float]] = []
+    skipped_bad = 0
+    first_bad: str | None = None
     for line_no, raw in enumerate(text.splitlines(), start=1):
         line = raw.strip()
         if not line or line.startswith("#"):
             continue
         parts = line.split()
         if len(parts) != floats_per_frame:
-            return (
-                np.zeros((0, floats_per_frame), dtype=np.float64),
-                AnnotationStatus.MALFORMED,
-                f"bad_width:line={line_no}:got={len(parts)}:expected={floats_per_frame}",
-            )
+            skipped_bad += 1
+            if first_bad is None:
+                first_bad = f"bad_width:line={line_no}:got={len(parts)}:expected={floats_per_frame}"
+            continue
         try:
             values = [float(p) for p in parts]
         except ValueError:
-            return (
-                np.zeros((0, floats_per_frame), dtype=np.float64),
-                AnnotationStatus.MALFORMED,
-                f"non_numeric:line={line_no}",
-            )
+            skipped_bad += 1
+            if first_bad is None:
+                first_bad = f"non_numeric:line={line_no}"
+            continue
         rows.append(values)
 
     if not rows:
-        return np.zeros((0, floats_per_frame), dtype=np.float64), AnnotationStatus.EMPTY, "no_data_rows"
+        message = first_bad or "no_data_rows"
+        status = AnnotationStatus.MALFORMED if first_bad else AnnotationStatus.EMPTY
+        return np.zeros((0, floats_per_frame), dtype=np.float64), status, message
 
     array = np.asarray(rows, dtype=np.float64)
+    suffix = f";skipped_bad_lines={skipped_bad};{first_bad}" if skipped_bad else ""
     if not np.isfinite(array).all():
-        return array, AnnotationStatus.NON_FINITE, "non_finite_values"
-    return array, AnnotationStatus.OK, ""
+        return array, AnnotationStatus.NON_FINITE, f"non_finite_values{suffix}"
+    message = suffix.lstrip(";") if suffix else ""
+    return array, AnnotationStatus.OK, message
 
 
 def load_p2d(path: Path, camera: CameraId) -> Pose2DSequence:
@@ -186,7 +190,7 @@ def load_p2d(path: Path, camera: CameraId) -> Pose2DSequence:
     if status is not AnnotationStatus.OK:
         return _empty_p2d(camera, status, path, message)
     frames = flat.reshape(-1, 3, 2)
-    return Pose2DSequence(camera=camera, frames=frames, status=AnnotationStatus.OK, path=path, message="")
+    return Pose2DSequence(camera=camera, frames=frames, status=AnnotationStatus.OK, path=path, message=message)
 
 
 def load_p3d(path: Path) -> Pose3DSequence:
@@ -205,7 +209,7 @@ def load_p3d(path: Path) -> Pose3DSequence:
     if status is not AnnotationStatus.OK:
         return _empty_p3d(status, path, message)
     frames = flat.reshape(-1, 3, 3)
-    return Pose3DSequence(frames=frames, status=AnnotationStatus.OK, path=path, message="")
+    return Pose3DSequence(frames=frames, status=AnnotationStatus.OK, path=path, message=message)
 
 
 def probe_video_frame_count(path: Path) -> tuple[int | None, str]:
