@@ -1,0 +1,42 @@
+{
+  "calibration": [
+    "subject07",
+    "subject12",
+    "subject14",
+    "subject17"
+  ],
+  "ratios": [
+    0.6,
+    0.15,
+    0.25
+  ],
+  "seed": 42,
+  "test": [
+    "subject00",
+    "subject08",
+    "subject09",
+    "subject11",
+    "subject13",
+    "subject16",
+    "subject21"
+  ],
+  "train": [
+    "subject01",
+    "subject02",
+    "subject03",
+    "subject04",
+    "subject05",
+    "subject06",
+    "subject10",
+    "subject15",
+    "subject18",
+    "subject19",
+    "subject20",
+    "subject22",
+    "subject23",
+    "subject24",
+    "subject25",
+    "subject26"
+  ],
+  "version": "v1"
+}
