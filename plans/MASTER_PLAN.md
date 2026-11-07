@@ -1,7 +1,7 @@
 # RehabLens — Master Implementation Plan
 
-**Status:** Stage 02 partially completed (blocked on empty `.env`) · awaiting URL + Stage 02 re-auth or Stage 03 hold  
-**Last updated:** 2026-12-11  
+**Status:** Stage 03 completed · Stage 02 dataset present on Modal Volume · awaiting Stage 04 authorization  
+**Last updated:** 2026-12-13  
 **Branch:** `master`  
 **Scope of this document:** ML training track on the confidential UCO PhysRehab package (`uco_phyrehab_modal`), aligned with RehabLens selective-assessment goals.
 
@@ -76,7 +76,7 @@ Untracked `dl/` already contains `clips_mp4/`, large JSON dumps, Modal scripts, 
 | Archives, videos, annotations untracked | Strengthened `.gitignore` for media, zips, `uco_phyrehab*`, `dl/` data |
 | Modal download uses Secret / env | Stage 01 + Stage 02 |
 
-**Blocker discovered during planning:** the local `.env` file currently exists but is **empty**. Stage 02 cannot download until the share URL is present under an agreed key (e.g. `UCO_PHYREHAB_GDRIVE_URL`) without being printed or committed.
+**Acquisition note:** Stage 02 tooling + detached Modal download/extract completed. Authoritative package lives on Modal Volume `rehablens-uco` (`uco_phyrehab_modal/`). Local `.env` holds `UCO_PHYREHAB_GDRIVE_URL` only on disk (never committed).
 
 ---
 
@@ -199,8 +199,8 @@ Incomplete sessions: keep in inventory; include in training only when required m
 | Stage | Document | Depends on | Complexity | Status |
 | --- | --- | --- | --- | --- |
 | 01 | [STAGE_01_ENVIRONMENT_AND_SECURITY.md](./STAGE_01_ENVIRONMENT_AND_SECURITY.md) | — | Low–Med | Completed |
-| 02 | [STAGE_02_DATASET_ACQUISITION_AND_AUDIT.md](./STAGE_02_DATASET_ACQUISITION_AND_AUDIT.md) | 01 + populated `.env` | Med | Partially completed · blocked on empty `.env` |
-| 03 | [STAGE_03_DATA_ANALYSIS_AND_PREPROCESSING.md](./STAGE_03_DATA_ANALYSIS_AND_PREPROCESSING.md) | 02 | Med–High | Planned |
+| 02 | [STAGE_02_DATASET_ACQUISITION_AND_AUDIT.md](./STAGE_02_DATASET_ACQUISITION_AND_AUDIT.md) | 01 + populated `.env` | Med | Completed on Modal Volume (local inventory docs refreshed in Stage 03) |
+| 03 | [STAGE_03_DATA_ANALYSIS_AND_PREPROCESSING.md](./STAGE_03_DATA_ANALYSIS_AND_PREPROCESSING.md) | 02 | Med–High | Completed |
 | 04 | [STAGE_04_BASELINE_MODEL.md](./STAGE_04_BASELINE_MODEL.md) | 03 | Med | Planned |
 | 05 | [STAGE_05_MODEL_DEVELOPMENT.md](./STAGE_05_MODEL_DEVELOPMENT.md) | 04 | High | Planned |
 | 06 | [STAGE_06_TRAINING_PIPELINE.md](./STAGE_06_TRAINING_PIPELINE.md) | 04–05 | Med–High | Planned |
@@ -254,6 +254,4 @@ All commits in this repository must be **yours alone**.
 
 ## 12. Immediate next step
 
-**Stage 02 tooling is in place but live acquisition is blocked.** Populate local `.env` with `UCO_PHYREHAB_GDRIVE_URL`, re-run `ml/scripts/download_uco_dataset.py`, refresh inventory docs, then authorize either Stage 02 completion follow-up or Stage 03.
-
-Optionally create Modal Secret `uco-phyrehab` with the same key. Connect a GitHub remote if push history is required.
+**Stage 03 is complete.** Authorize Stage 04 (baseline model) when ready. Connect a GitHub remote if push history is required. Optional follow-up: run `build_processed_dataset.py` against a full local/Volume extract to materialize `data/processed/v1` tables.
