@@ -15,12 +15,6 @@ from rehablens_ml.dataset.extract import (
     extract_archive,
     validate_dataset_root,
 )
-from rehablens_ml.dataset.gdrive import (
-    GDriveDownloadError,
-    download_share_url,
-    download_with_gdown,
-    parse_drive_file_id,
-)
 from rehablens_ml.dataset.inventory import build_inventory, inventory_to_markdown
 from rehablens_ml.dataset.manifest import (
     CompletenessTable,
@@ -29,6 +23,29 @@ from rehablens_ml.dataset.manifest import (
     load_exercise_targets,
     load_manifest,
 )
+
+# Heavy optional download helpers are imported lazily so Modal train/feature
+# images do not require requests/gdown unless download code is used.
+
+
+def __getattr__(name: str):
+    if name in {
+        "GDriveDownloadError",
+        "download_share_url",
+        "download_with_gdown",
+        "parse_drive_file_id",
+    }:
+        from rehablens_ml.dataset import gdrive
+
+        mapping = {
+            "GDriveDownloadError": gdrive.GDriveDownloadError,
+            "download_share_url": gdrive.download_share_url,
+            "download_with_gdown": gdrive.download_with_gdown,
+            "parse_drive_file_id": gdrive.parse_drive_file_id,
+        }
+        return mapping[name]
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
 
 __all__ = [
     "AnnotationStatus",

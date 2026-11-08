@@ -54,7 +54,8 @@ def train_baseline_job(
     max_frames_per_clip: int | None = 120,
 ) -> dict[str, Any]:
     exercises = [str(e).zfill(2) for e in (exercises or list(INITIAL_EXERCISES))]
-    cameras = cameras or ([2] if smoke else [0, 1, 2, 3, 4])
+    # Default to frontal cam2 for tractable full-subject runs; smoke also uses cam2.
+    cameras = cameras or [2]
     if smoke and subjects is None:
         subjects = [
             "subject01",
