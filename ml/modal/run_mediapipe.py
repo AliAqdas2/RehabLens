@@ -33,6 +33,7 @@ mp_image = (
     .pip_install(
         "numpy==1.26.4",
         "pandas==2.2.3",
+        "scikit-learn==1.5.2",
         "opencv-python-headless==4.10.0.84",
         "mediapipe==0.10.18",
         "pyyaml==6.0.2",

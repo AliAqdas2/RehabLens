@@ -7,8 +7,6 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Iterable, Sequence
 
-from sklearn.model_selection import train_test_split
-
 DEFAULT_SEED = 42
 DEFAULT_RATIOS = (0.60, 0.15, 0.25)  # train / cal / test
 ALL_SUBJECTS: tuple[str, ...] = tuple(f"subject{index:02d}" for index in range(27))
@@ -76,6 +74,8 @@ def make_subject_splits(
         raise ValueError(f"ratios must sum to 1.0; got {ratios}")
     if min(ratios) <= 0:
         raise ValueError("each ratio must be positive")
+
+    from sklearn.model_selection import train_test_split
 
     ordered = _normalize_subjects(subjects)
     if len(ordered) < 3:
