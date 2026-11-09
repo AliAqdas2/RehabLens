@@ -1,6 +1,6 @@
 # RehabLens — Master Implementation Plan
 
-**Status:** Stage 03 completed · Stage 02 dataset present on Modal Volume · awaiting Stage 04 authorization  
+**Status:** Stage 04 completed · baselines + Modal entrypoints ready · awaiting Stage 05 authorization  
 **Last updated:** 2026-12-13  
 **Branch:** `master`  
 **Scope of this document:** ML training track on the confidential UCO PhysRehab package (`uco_phyrehab_modal`), aligned with RehabLens selective-assessment goals.
@@ -201,7 +201,7 @@ Incomplete sessions: keep in inventory; include in training only when required m
 | 01 | [STAGE_01_ENVIRONMENT_AND_SECURITY.md](./STAGE_01_ENVIRONMENT_AND_SECURITY.md) | — | Low–Med | Completed |
 | 02 | [STAGE_02_DATASET_ACQUISITION_AND_AUDIT.md](./STAGE_02_DATASET_ACQUISITION_AND_AUDIT.md) | 01 + populated `.env` | Med | Completed on Modal Volume (local inventory docs refreshed in Stage 03) |
 | 03 | [STAGE_03_DATA_ANALYSIS_AND_PREPROCESSING.md](./STAGE_03_DATA_ANALYSIS_AND_PREPROCESSING.md) | 02 | Med–High | Completed |
-| 04 | [STAGE_04_BASELINE_MODEL.md](./STAGE_04_BASELINE_MODEL.md) | 03 | Med | Planned |
+| 04 | [STAGE_04_BASELINE_MODEL.md](./STAGE_04_BASELINE_MODEL.md) | 03 | Med | Completed |
 | 05 | [STAGE_05_MODEL_DEVELOPMENT.md](./STAGE_05_MODEL_DEVELOPMENT.md) | 04 | High | Planned |
 | 06 | [STAGE_06_TRAINING_PIPELINE.md](./STAGE_06_TRAINING_PIPELINE.md) | 04–05 | Med–High | Planned |
 | 07 | [STAGE_07_MODEL_EVALUATION.md](./STAGE_07_MODEL_EVALUATION.md) | 06 | Med | Planned |
@@ -254,4 +254,4 @@ All commits in this repository must be **yours alone**.
 
 ## 12. Immediate next step
 
-**Stage 03 is complete.** Authorize Stage 04 (baseline model) when ready. Connect a GitHub remote if push history is required. Optional follow-up: run `build_processed_dataset.py` against a full local/Volume extract to materialize `data/processed/v1` tables.
+**Stage 04 is complete.** Authorize Stage 05 (model development / temporal architectures) when ready. Optional follow-up: expand MediaPipe extraction beyond the cam2 smoke set before richer learned baselines.
