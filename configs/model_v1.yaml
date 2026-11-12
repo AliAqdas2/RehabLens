@@ -1,0 +1,42 @@
+name: model_v1
+seed: 42
+splits_path: configs/splits/subjects_v1.json
+feature_source: gt2d
+exercises:
+  - "01"
+  - "04"
+  - "05"
+  - "09"
+  - "13"
+cameras:
+  - 2
+window_size: 16
+epochs: 25
+batch_size: 256
+lr: 0.001
+weight_decay: 0.0001
+abstain_coverage: 0.8
+model:
+  hidden: 64
+  emb_dim: 8
+  dropout: 0.1
+smoke:
+  enabled: false
+  subjects:
+    - subject01
+    - subject02
+    - subject03
+    - subject00
+    - subject04
+    - subject05
+  max_frames_per_clip: 120
+paths:
+  package_root: datasets/uco_phyrehab_modal
+  metrics_json: artifacts/model_v1_metrics.json
+  metrics_markdown: documentation/model_v1_results.md
+  checkpoint: artifacts/checkpoints/model_v1.pt
+baseline_reference:
+  geometric_mae: 5.971
+  mlp_test_mae: 7.551
+  gbr_test_mae: 8.847
+  source: documentation/baseline_results.md
