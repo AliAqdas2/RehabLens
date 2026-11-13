@@ -1,7 +1,7 @@
 # Stage 05 — Model Development
 
-**Status:** Planned · not started  
-**Authorization required:** Yes
+**Status:** COMPLETED  
+**Authorization:** Executed 2026-12-13
 
 ---
 
@@ -27,89 +27,99 @@ Improve upon the Stage 04 baseline with architectures suited to rehab kinematics
 
 ## 3. Technical approach
 
-1. Keep the same features/targets/splits as baseline for fair comparison.
-2. Add windowed dataset (`T` frames → predict center or last frame angle).
-3. Model candidates (choose after baseline gaps):
-   - **A:** MLP on window-flattened features (simple lift).
-   - **B:** Temporal conv / GRU over landmarks.
-   - **C:** Shared backbone + target-kind conditioning.
-4. Uncertainty: start with residual std on calibration set or pinball loss quantiles for conformal wrapping in Stage 07.
-5. Export ONNX optional for later mobile.
-
-**Decision gate:** If temporal models do not beat baseline MAE on held-out subjects by a meaningful margin, keep MLP and invest in selective assessment instead of deeper nets.
+Selected **causal Conv1d + chain/side/posture conditioning** with asymmetric interval outputs and an abstention scorer. Same GT2D/cam2 features and `subjects_v1` splits as Stage 04 for fair comparison. Decision gate: temporal MAE improved over MLP/GBR but not geometric; prioritize selective assessment next.
 
 ## 4. Tasks
 
-1. Implement windowed dataset class.
-2. Implement temporal model module(s).
-3. Implement uncertainty head / quantile outputs.
-4. Implement abstention scoring hook.
-5. Train compare vs baseline under identical splits.
-6. Document architecture choice and rejected alternatives.
-7. Commit incrementally with tests.
+1. Implement windowed dataset class — **Completed**
+2. Implement temporal model module(s) — **Completed**
+3. Implement uncertainty head / quantile outputs — **Completed**
+4. Implement abstention scoring hook — **Completed**
+5. Train compare vs baseline under identical splits — **Completed** (Modal T4)
+6. Document architecture choice and rejected alternatives — **Completed**
+7. Commit incrementally with tests — **Completed**
 
 ## 5. Files involved
 
 | Path | Action |
 | --- | --- |
-| `ml/rehablens_ml/data/window_dataset.py` | Create |
-| `ml/rehablens_ml/models/temporal.py` | Create |
-| `ml/rehablens_ml/models/uncertainty.py` | Create |
-| `ml/rehablens_ml/selective/scoring.py` | Create |
-| `configs/model_v1.yaml` | Create |
-| `documentation/model_architecture.md` | Create |
-| `tests/test_window_dataset.py` | Create |
-| `tests/test_temporal_model.py` | Create |
+| `ml/rehablens_ml/data/window_dataset.py` | Created |
+| `ml/rehablens_ml/models/temporal.py` | Created |
+| `ml/rehablens_ml/models/uncertainty.py` | Created |
+| `ml/rehablens_ml/models/train_temporal.py` | Created |
+| `ml/rehablens_ml/selective/scoring.py` | Created |
+| `ml/scripts/train_temporal.py` | Created |
+| `ml/modal/train_temporal.py` | Created |
+| `configs/model_v1.yaml` | Created |
+| `documentation/model_architecture.md` | Created |
+| `documentation/model_v1_results.md` | Created |
+| `tests/test_window_dataset.py` | Created |
+| `tests/test_temporal_model.py` | Created |
+| `tests/test_train_temporal.py` | Created |
 
 ## 6. Dependencies
 
-- Stage 04 baseline metrics and training harness.
+- Stage 04 baseline metrics and training harness — **satisfied**.
 
 ## 7. Validation
 
-- Unit tests for shapes / NaN handling.
-- Held-out subject MAE vs baseline table.
-- Uncertainty scores correlate with error on calibration subjects (basic check).
-- No leakage in window construction across subjects.
+- Unit tests for shapes / NaN handling — pass.
+- Held-out subject MAE vs baseline — documented (temporal 7.176° vs MLP 7.551° / geom 5.971°).
+- Uncertainty scores correlate weakly with error on calibration (ρ≈0.16) — documented, not overclaimed.
+- No leakage in window construction across subjects — tested.
 
 ## 8. Expected deliverables
 
-- Selected improved model code + config.
-- Comparison report vs baseline.
-- Abstention scoring interface ready for Stage 07.
+- Selected improved model code + config — **Done** (`model_v1`)
+- Comparison report vs baseline — **Done**
+- Abstention scoring interface ready for Stage 07 — **Done**
 
-## 9. Git commits (expected)
+## 9. Git commits
 
 
 **Authorship (mandatory):** every commit must be sole-authored by the repository owner. Do not include `Co-authored-by: Cursor`, `Co-authored-by: cursoragent@cursor.com`, or any coding-agent co-author trailer in commit messages.
 
 
 ```text
-feat(model): add temporal window dataset
-feat(model): implement temporal angle regressor
-feat(model): add uncertainty estimation head
-feat(selective): introduce abstention scoring interface
-docs(model): document architecture decision record
-test(model): validate temporal tensor shapes
+d1d2cf2 feat(model): add temporal window dataset
+415a866 feat(model): implement temporal angle regressor
+1284250 feat(model): add uncertainty estimation head
+d3f484f feat(selective): introduce abstention scoring interface
+ccb2316 feat(training): add temporal model config and Modal trainer
 ```
+
+(Plus docs commit for ADR / results / stage log.)
 
 ## 10. Acceptance criteria
 
-- [ ] Model trains reproducibly on Modal.
-- [ ] Comparison vs baseline documented.
-- [ ] Uncertainty/abstention hooks exist and are tested.
-- [ ] Direction remains pose-feature → angle (+ selective), not a random new task.
-
-- [ ] Every commit is sole-authored; no Cursor/agent `Co-authored-by` trailers
+- [x] Model trains reproducibly on Modal.
+- [x] Comparison vs baseline documented.
+- [x] Uncertainty/abstention hooks exist and are tested.
+- [x] Direction remains pose-feature → angle (+ selective), not a random new task.
+- [x] Every commit is sole-authored; no Cursor/agent `Co-authored-by` trailers
 
 ## 11. Potential risks
 
 | Risk | Handling |
 | --- | --- |
-| Overfitting 27 subjects | Strong regularization; prefer simpler model |
-| Target-kind conflict | Conditioning features or separate heads |
-| Uncalibrated uncertainty | Defer hard claims until Stage 07 |
+| Overfitting 27 subjects | Small Conv1d; dropout; subject-held-out eval |
+| Target-kind conflict | Chain/side/posture embeddings |
+| Uncalibrated uncertainty | Documented weak corr; defer claims to Stage 07 |
 
 ## 12. Execution log
 
-_Filled after authorization._
+- **Completed tasks:** 1–7.
+- **Implementation notes:**
+  - Primary experiment: GT2D features, cam2, window T=16, 25 epochs on Modal T4.
+  - Checkpoints/metrics on Volume under `artifacts/model_v1/` (gitignored locally).
+- **Tests / results:**
+  - New unit tests + full `pytest tests/` regression.
+  - Modal: train windows 63541 / cal 13869 / test 24524; test MAE **7.176°**; selective accepted MAE **6.441°** at ~22.7% abstention.
+- **Commits:** see section 9.
+- **Deviations:**
+  - Used asymmetric interval head (soft coverage) rather than full quantile pinball training loop; pinball helper included for Stage 07.
+  - Did not train a separate Transformer candidate after Conv1d cleared the “vs MLP” bar only modestly.
+- **Remaining issues:**
+  - Geometric GT2D still best overall on cam2.
+  - Hard exercises `05`/`09` remain high-error.
+  - Uncertainty calibration for Stage 07.

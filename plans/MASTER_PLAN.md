@@ -1,6 +1,6 @@
 # RehabLens — Master Implementation Plan
 
-**Status:** Stage 04 completed · baselines + Modal entrypoints ready · awaiting Stage 05 authorization  
+**Status:** Stage 05 completed · temporal model_v1 + selective hooks ready · awaiting Stage 06 authorization  
 **Last updated:** 2026-12-13  
 **Branch:** `master`  
 **Scope of this document:** ML training track on the confidential UCO PhysRehab package (`uco_phyrehab_modal`), aligned with RehabLens selective-assessment goals.
@@ -202,7 +202,7 @@ Incomplete sessions: keep in inventory; include in training only when required m
 | 02 | [STAGE_02_DATASET_ACQUISITION_AND_AUDIT.md](./STAGE_02_DATASET_ACQUISITION_AND_AUDIT.md) | 01 + populated `.env` | Med | Completed on Modal Volume (local inventory docs refreshed in Stage 03) |
 | 03 | [STAGE_03_DATA_ANALYSIS_AND_PREPROCESSING.md](./STAGE_03_DATA_ANALYSIS_AND_PREPROCESSING.md) | 02 | Med–High | Completed |
 | 04 | [STAGE_04_BASELINE_MODEL.md](./STAGE_04_BASELINE_MODEL.md) | 03 | Med | Completed |
-| 05 | [STAGE_05_MODEL_DEVELOPMENT.md](./STAGE_05_MODEL_DEVELOPMENT.md) | 04 | High | Planned |
+| 05 | [STAGE_05_MODEL_DEVELOPMENT.md](./STAGE_05_MODEL_DEVELOPMENT.md) | 04 | High | Completed |
 | 06 | [STAGE_06_TRAINING_PIPELINE.md](./STAGE_06_TRAINING_PIPELINE.md) | 04–05 | Med–High | Planned |
 | 07 | [STAGE_07_MODEL_EVALUATION.md](./STAGE_07_MODEL_EVALUATION.md) | 06 | Med | Planned |
 | 08 | [STAGE_08_OPTIMIZATION_AND_EXPERIMENTS.md](./STAGE_08_OPTIMIZATION_AND_EXPERIMENTS.md) | 07 | Med | Planned |
@@ -254,4 +254,4 @@ All commits in this repository must be **yours alone**.
 
 ## 12. Immediate next step
 
-**Stage 04 is complete.** Authorize Stage 05 (model development / temporal architectures) when ready. Optional follow-up: expand MediaPipe extraction beyond the cam2 smoke set before richer learned baselines.
+**Stage 05 is complete.** Authorize Stage 06 (training pipeline hardening) when ready. Optional follow-up: expand hard-exercise / multi-camera coverage before Stage 07 selective calibration.
