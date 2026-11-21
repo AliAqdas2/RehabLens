@@ -1,6 +1,6 @@
 # RehabLens — Master Implementation Plan
 
-**Status:** Stage 05 completed · temporal model_v1 + selective hooks ready · awaiting Stage 06 authorization  
+**Status:** Stage 06 completed · config-driven training pipeline + resume on Modal · awaiting Stage 07 authorization  
 **Last updated:** 2026-12-13  
 **Branch:** `master`  
 **Scope of this document:** ML training track on the confidential UCO PhysRehab package (`uco_phyrehab_modal`), aligned with RehabLens selective-assessment goals.
@@ -203,7 +203,7 @@ Incomplete sessions: keep in inventory; include in training only when required m
 | 03 | [STAGE_03_DATA_ANALYSIS_AND_PREPROCESSING.md](./STAGE_03_DATA_ANALYSIS_AND_PREPROCESSING.md) | 02 | Med–High | Completed |
 | 04 | [STAGE_04_BASELINE_MODEL.md](./STAGE_04_BASELINE_MODEL.md) | 03 | Med | Completed |
 | 05 | [STAGE_05_MODEL_DEVELOPMENT.md](./STAGE_05_MODEL_DEVELOPMENT.md) | 04 | High | Completed |
-| 06 | [STAGE_06_TRAINING_PIPELINE.md](./STAGE_06_TRAINING_PIPELINE.md) | 04–05 | Med–High | Planned |
+| 06 | [STAGE_06_TRAINING_PIPELINE.md](./STAGE_06_TRAINING_PIPELINE.md) | 04–05 | Med–High | Completed |
 | 07 | [STAGE_07_MODEL_EVALUATION.md](./STAGE_07_MODEL_EVALUATION.md) | 06 | Med | Planned |
 | 08 | [STAGE_08_OPTIMIZATION_AND_EXPERIMENTS.md](./STAGE_08_OPTIMIZATION_AND_EXPERIMENTS.md) | 07 | Med | Planned |
 | 09 | [STAGE_09_FINAL_VALIDATION_AND_DOCUMENTATION.md](./STAGE_09_FINAL_VALIDATION_AND_DOCUMENTATION.md) | 07–08 | Low–Med | Planned |
@@ -254,4 +254,4 @@ All commits in this repository must be **yours alone**.
 
 ## 12. Immediate next step
 
-**Stage 05 is complete.** Authorize Stage 06 (training pipeline hardening) when ready. Optional follow-up: expand hard-exercise / multi-camera coverage before Stage 07 selective calibration.
+**Stage 06 is complete.** Authorize Stage 07 (model evaluation / selective risk–coverage reporting) when ready. Training entrypoints: `ml/scripts/train.py` and `ml/modal/train_experiment.py`; operator guide in `documentation/training_runbook.md`.
