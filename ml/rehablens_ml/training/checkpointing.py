@@ -91,14 +91,26 @@ def capture_rng_state() -> dict[str, Any]:
     return state
 
 
+def _as_byte_tensor(value: Any) -> torch.Tensor:
+    """torch.save/load may round-trip ByteTensor as a generic Tensor."""
+    if isinstance(value, torch.Tensor):
+        tensor = value.detach().cpu().contiguous()
+        if tensor.dtype != torch.uint8:
+            tensor = tensor.to(dtype=torch.uint8)
+        return tensor
+    return torch.tensor(value, dtype=torch.uint8)
+
+
 def restore_rng_state(state: dict[str, Any] | None) -> None:
     if not state:
         return
     import numpy as np
 
-    if "torch" in state:
-        torch.set_rng_state(state["torch"])
-    if "numpy" in state:
+    if "torch" in state and state["torch"] is not None:
+        torch.set_rng_state(_as_byte_tensor(state["torch"]))
+    if "numpy" in state and state["numpy"] is not None:
         np.random.set_state(state["numpy"])
-    if "torch_cuda" in state and torch.cuda.is_available():
-        torch.cuda.set_rng_state_all(state["torch_cuda"])
+    if "torch_cuda" in state and state["torch_cuda"] is not None and torch.cuda.is_available():
+        cuda_states = state["torch_cuda"]
+        restored = [_as_byte_tensor(item) for item in cuda_states]
+        torch.cuda.set_rng_state_all(restored)

@@ -112,6 +112,30 @@ def test_resume_continues_from_saved_epoch(tmp_path: Path) -> None:
     assert resumed.global_step == 2
 
 
+def test_rng_state_survives_checkpoint_roundtrip(tmp_path: Path) -> None:
+    torch.manual_seed(11)
+    state = capture_rng_state()
+    path = tmp_path / "rng.ckpt"
+    save_checkpoint(
+        CheckpointState(
+            experiment_id="rng",
+            epoch=1,
+            global_step=1,
+            seed=11,
+            model_name="temporal",
+            model_state={},
+            rng_state=state,
+        ),
+        path,
+    )
+    loaded = load_checkpoint(path)
+    restore_rng_state(loaded.rng_state)
+    a = torch.rand(3)
+    restore_rng_state(loaded.rng_state)
+    b = torch.rand(3)
+    assert torch.allclose(a, b)
+
+
 def test_seed_reproducibility_cpu_forward() -> None:
     def run(seed: int) -> torch.Tensor:
         torch.manual_seed(seed)
