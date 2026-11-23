@@ -103,9 +103,9 @@ a793046 feat(training): implement checkpoint save and resume
 2417373 feat(training): add unified trainer interface
 e292be0 feat(modal): add experiment training entrypoint
 f9e5932 fix(training): restore torch RNG byte tensors after load
+bcacc1d docs(training): add training runbook
+38ce8ab docs(stage-06): record training pipeline completion
 ```
-
-Additional docs commits recorded in the execution log below.
 
 ## 10. Acceptance criteria
 
