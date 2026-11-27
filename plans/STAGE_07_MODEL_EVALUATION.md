@@ -92,9 +92,9 @@ Evaluate models with subject-held-out protocols that match RehabLens claims: ang
 121e42c feat(eval): implement selective risk coverage curves
 a348866 feat(eval): add calibration evaluation helpers
 85eaa94 feat(modal): add remote evaluation job
+d218cdb docs(eval): publish redacted evaluation report
+5036b31 docs(stage-07): record model evaluation completion
 ```
-
-Additional docs commits recorded in the execution log.
 
 ## 10. Acceptance criteria
 
