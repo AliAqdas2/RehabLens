@@ -1,0 +1,96 @@
+# Stage 08 pre-registered experiment grid.
+# Selection MUST use calibration metrics only (never test).
+grid_id: grid_v1
+notes: >
+  Controlled ablations for temporal GT2D angle regression: window size,
+  model width, and a multi-camera subset. All runs share subjects_v1 splits
+  and seed 42. Report every run; promote by lowest calibration MAE.
+
+selection:
+  split: calibration
+  metric: mae
+  higher_is_better: false
+
+base:
+  seed: 42
+  model_name: temporal
+  splits_path: configs/splits/subjects_v1.json
+  feature_source: gt2d
+  exercises:
+    - "01"
+    - "04"
+    - "05"
+    - "09"
+    - "13"
+  cameras:
+    - 2
+  window_size: 16
+  epochs: 20
+  batch_size: 256
+  lr: 0.001
+  weight_decay: 0.0001
+  abstain_coverage: 0.8
+  resume: false
+  mixed_precision: false
+  model:
+    hidden: 64
+    emb_dim: 8
+    dropout: 0.1
+  paths:
+    package_root: uco_phyrehab_modal
+    processed_dir: processed
+    mediapipe_dir: mediapipe
+    checkpoints_dir: checkpoints
+    metrics_dir: metrics
+  smoke:
+    enabled: false
+    subjects:
+      - subject01
+      - subject02
+      - subject03
+      - subject00
+      - subject04
+      - subject05
+    max_frames_per_clip: 80
+    cameras:
+      - 2
+
+experiments:
+  - experiment_id: ablation_baseline_w16_h64
+    ablation: baseline
+    tags: [reference, window, width]
+    notes: "Reference temporal settings (window=16, hidden=64, cam2)."
+
+  - experiment_id: ablation_window_8
+    ablation: window_size
+    tags: [window]
+    window_size: 8
+    notes: "Shorter temporal context."
+
+  - experiment_id: ablation_window_32
+    ablation: window_size
+    tags: [window]
+    window_size: 32
+    notes: "Longer temporal context."
+
+  - experiment_id: ablation_hidden_32
+    ablation: model_width
+    tags: [width]
+    model:
+      hidden: 32
+    notes: "Narrower temporal CNN."
+
+  - experiment_id: ablation_hidden_128
+    ablation: model_width
+    tags: [width]
+    model:
+      hidden: 128
+    notes: "Wider temporal CNN."
+
+  - experiment_id: ablation_cam_0_2
+    ablation: cameras
+    tags: [cameras, multiview]
+    cameras:
+      - 0
+      - 2
+    notes: "Frontal cam2 plus cam0 for multi-view training/eval."
