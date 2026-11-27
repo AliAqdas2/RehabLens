@@ -123,13 +123,25 @@ def main() -> int:
             f"by calibration {grid.selection.metric}="
             f"{best.get('selection_value')}. Test metrics were not used for selection."
         )
+        # Keep exercise IDs zero-padded strings in YAML (avoid 09 → int).
+        promoted["exercises"] = [str(e).zfill(2) for e in promoted.get("exercises") or []]
         # Re-validate before write.
         load_experiment_config(promoted, strict=True)
         import yaml
 
+        class _SafeQuotedDumper(yaml.SafeDumper):
+            pass
+
+        def _represent_str(dumper: yaml.SafeDumper, data: str) -> yaml.Node:
+            # Quote short zero-padded IDs so PyYAML does not emit bare 09.
+            style = "'" if data.isdigit() and len(data) <= 2 else None
+            return dumper.represent_scalar("tag:yaml.org,2002:str", data, style=style)
+
+        _SafeQuotedDumper.add_representer(str, _represent_str)
+
         args.final_config_out.parent.mkdir(parents=True, exist_ok=True)
         args.final_config_out.write_text(
-            yaml.safe_dump(promoted, sort_keys=False),
+            yaml.dump(promoted, Dumper=_SafeQuotedDumper, sort_keys=False),
             encoding="utf-8",
         )
         logger.info(
