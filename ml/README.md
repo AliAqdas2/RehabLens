@@ -2,13 +2,15 @@
 
 Python package and Modal entrypoints for UCO PhysRehab training experiments.
 
+Frozen candidate: `../configs/final_v1.yaml` · Final report: `../documentation/evaluation_report_final.md` · Reproduction: `../documentation/REPRODUCTION.md`
+
 ## Layout
 
 ```text
 ml/
-├── rehablens_ml/     # importable library (config, logging, later data/models)
+├── rehablens_ml/     # library (data, features, models, eval, experiments, training)
 ├── modal/            # Modal apps (secrets by name only; no embedded URLs)
-├── scripts/          # local CLIs
+├── scripts/          # local CLIs (train, evaluate, grid, export_onnx, audits)
 ├── requirements.txt
 └── pyproject.toml
 ```
@@ -25,6 +27,16 @@ pip install -e .
 
 Copy `../.env.example` to `../.env` and set secrets locally. Never commit `.env`.
 
+## Quick commands
+
+```bash
+# Unit tests
+cd .. && PYTHONPATH=ml ml/.venv/bin/python -m pytest tests/ -q
+
+# Locked final validation (Modal Volume must already hold the package + Stage 08 checkpoint)
+cd ml && ./.venv/bin/modal run modal/validate_final.py --config-path ../configs/final_v1.yaml
+```
+
 ## Security
 
-See `../documentation/SECURITY.md`. Dataset download belongs to Stage 02; this stage only provides secret-safe configuration and Modal stubs.
+See `../documentation/SECURITY.md` and `../documentation/LIMITATIONS.md`.

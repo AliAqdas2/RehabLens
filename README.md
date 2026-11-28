@@ -30,14 +30,18 @@ Pose estimation for interactive cues is intended to run on-device (MediaPipe / B
 
 ```
 RehabLens/
-├── datasets/          # Local data (gitignored) — place public rehab sets here
-├── ml/                # Training, evaluation, uncertainty experiments (planned)
+├── plans/             # Incremental ML stage plans (MASTER_PLAN + STAGE_01–09)
+├── configs/           # Splits + frozen final_v1 / experiment YAMLs
+├── documentation/     # Security, reproduction, evaluation, limitations
+├── datasets/          # Local data (gitignored) — confidential package stays out of git
+├── ml/                # Training, evaluation, selective assessment (Modal + library)
 ├── backend/           # FastAPI service (planned)
 ├── mobile/            # React Native patient app (planned)
 └── web/               # Clinician dashboard (planned)
 ```
 
-Large datasets and model weights are excluded via `.gitignore`. Keep a short note in `datasets/README.md` describing how to obtain and place data (e.g. UCOPhyRehab, REHAB24-6, KIMORE, UI-PRMD).
+Large datasets and model weights are excluded via `.gitignore`.  
+ML track docs: [`documentation/REPRODUCTION.md`](documentation/REPRODUCTION.md), [`documentation/LIMITATIONS.md`](documentation/LIMITATIONS.md), [`documentation/evaluation_report_final.md`](documentation/evaluation_report_final.md), [`plans/MASTER_PLAN.md`](plans/MASTER_PLAN.md).
 
 ## Tech stack
 
@@ -58,7 +62,7 @@ Large datasets and model weights are excluded via `.gitignore`. Keep a short not
 
 ## Status
 
-Early V2 scaffolding. Proposal defended October 2026. Implementation of the assessment pipeline, selective-assessment module, and product clients is in progress.
+Proposal defended October 2026. The **ML training track** on the confidential UCO PhysRehab package is complete through Stage 09 (`configs/final_v1.yaml` frozen; see `documentation/evaluation_report_final.md`). Product clients (mobile / backend / clinician web) remain separate workstreams.
 
 ## Disclaimer
 
