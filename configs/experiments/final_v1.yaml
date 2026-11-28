@@ -1,0 +1,46 @@
+experiment_id: final_v1
+seed: 42
+model_name: temporal
+splits_path: configs/splits/subjects_v1.json
+feature_source: gt2d
+exercises:
+- '01'
+- '04'
+- '05'
+- '09'
+- '13'
+cameras:
+- 2
+window_size: 32
+epochs: 20
+batch_size: 256
+lr: 0.001
+weight_decay: 0.0001
+abstain_coverage: 0.8
+device: null
+mixed_precision: false
+resume: false
+model:
+  hidden: 64
+  emb_dim: 8
+  dropout: 0.1
+paths:
+  package_root: uco_phyrehab_modal
+  processed_dir: processed
+  mediapipe_dir: mediapipe
+  checkpoints_dir: checkpoints
+  metrics_dir: metrics
+smoke:
+  enabled: false
+  subjects:
+  - subject01
+  - subject02
+  - subject03
+  - subject00
+  - subject04
+  - subject05
+  max_frames_per_clip: 80
+  cameras:
+  - 2
+notes: Promoted from ablation_window_32 (window_size) by calibration mae=6.070190859385798.
+  Test metrics were not used for selection.
