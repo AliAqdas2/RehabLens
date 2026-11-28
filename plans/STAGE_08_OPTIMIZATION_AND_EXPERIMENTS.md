@@ -81,9 +81,10 @@ Run a controlled experiment matrix to improve held-out performance and selective
 ```text
 9663a63 feat(training): add experiment grid configuration
 c7cf325 feat(training): implement experiment launcher
+12409b7 fix(eval): quote exercise ids in final config dump
+237bc17 docs(experiments): update leaderboard and ablation notes
+3bc9e3d docs(stage-08): record optimization stage completion
 ```
-
-Additional fix/docs commits recorded in the execution log.
 
 ## 10. Acceptance criteria
 
