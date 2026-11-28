@@ -39,7 +39,7 @@ def parse_args() -> argparse.Namespace:
         type=Path,
         default=ROOT / "artifacts" / "final_v1" / "temporal_final_v1.onnx",
     )
-    parser.add_argument("--opset", type=int, default=17)
+    parser.add_argument("--opset", type=int, default=18)
     return parser.parse_args()
 
 
@@ -66,23 +66,31 @@ def main() -> int:
     posture = torch.zeros(1, dtype=torch.long)
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    torch.onnx.export(
-        model,
-        (feats, chain, side, posture),
-        str(args.output),
-        input_names=["features", "chain_id", "side_id", "posture_id"],
-        output_names=["mu", "lo", "hi"],
-        dynamic_axes={
-            "features": {0: "batch"},
-            "chain_id": {0: "batch"},
-            "side_id": {0: "batch"},
-            "posture_id": {0: "batch"},
-            "mu": {0: "batch"},
-            "lo": {0: "batch"},
-            "hi": {0: "batch"},
-        },
-        opset_version=int(args.opset),
-    )
+    try:
+        torch.onnx.export(
+            model,
+            (feats, chain, side, posture),
+            str(args.output),
+            input_names=["features", "chain_id", "side_id", "posture_id"],
+            output_names=["mu", "lo", "hi"],
+            dynamic_axes={
+                "features": {0: "batch"},
+                "chain_id": {0: "batch"},
+                "side_id": {0: "batch"},
+                "posture_id": {0: "batch"},
+                "mu": {0: "batch"},
+                "lo": {0: "batch"},
+                "hi": {0: "batch"},
+            },
+            opset_version=int(args.opset),
+        )
+    except ModuleNotFoundError as exc:
+        missing = getattr(exc, "name", None) or "onnx dependencies"
+        logger.error(
+            "ONNX export requires optional packages (pip install onnx onnxscript). Missing: %s",
+            missing,
+        )
+        return 2
     logger.info("Wrote ONNX name=%s bytes=%s", args.output.name, args.output.stat().st_size)
     print(args.output)
     return 0

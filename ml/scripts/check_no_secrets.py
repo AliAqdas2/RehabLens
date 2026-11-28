@@ -31,6 +31,19 @@ SKIP_DIR_NAMES = {
     "tests",  # synthetic URL fixtures allowed in unit tests
 }
 
+# Local secret files are expected to contain the Drive URL; they must stay gitignored.
+SKIP_FILE_NAMES = {
+    ".env",
+}
+
+
+def _should_skip_file(path: Path) -> bool:
+    if path.name in SKIP_FILE_NAMES or path.name.startswith(".env."):
+        return True
+    if any(part in SKIP_DIR_NAMES for part in path.parts):
+        return True
+    return False
+
 
 def _iter_staged_files() -> list[Path]:
     result = subprocess.run(
@@ -43,7 +56,7 @@ def _iter_staged_files() -> list[Path]:
     files: list[Path] = []
     for line in result.stdout.splitlines():
         path = ROOT / line.strip()
-        if path.is_file():
+        if path.is_file() and not _should_skip_file(path):
             files.append(path)
     return files
 
@@ -54,6 +67,8 @@ def _iter_tree_files() -> list[Path]:
         if not path.is_file():
             continue
         if any(part in SKIP_DIR_NAMES for part in path.parts):
+            continue
+        if path.name in SKIP_FILE_NAMES or path.name.startswith(".env."):
             continue
         if path.suffix.lower() in {".png", ".jpg", ".jpeg", ".gif", ".webp", ".mp4", ".zip", ".pt", ".pth", ".onnx"}:
             continue
