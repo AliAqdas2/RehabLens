@@ -86,9 +86,11 @@ Freeze the selected model/config, re-run final test evaluation once, package rep
 
 ```text
 a70865f feat(training): freeze final experiment configuration
+7c34a8f chore(repo): perform confidentiality audit cleanup
+3dc7934 docs(eval): add final evaluation report
+ca5c05d docs(project): add reproduction and limitations guides
+c0f255d docs(plans): mark ml stages complete
 ```
-
-Additional docs/chore commits recorded in the execution log.
 
 ## 10. Acceptance criteria
 
