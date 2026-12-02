@@ -1,6 +1,6 @@
 # RehabLens — Master Implementation Plan
 
-**Status:** Stage 08 completed · grid_v1 ablations done · final_v1 (window=32) promoted · awaiting Stage 09 authorization  
+**Status:** ML training track complete (Stages 01–09) · frozen `final_v1` validated · documentation closed for FYDP ML milestone  
 **Last updated:** 2026-12-13  
 **Branch:** `master`  
 **Scope of this document:** ML training track on the confidential UCO PhysRehab package (`uco_phyrehab_modal`), aligned with RehabLens selective-assessment goals.
@@ -206,7 +206,7 @@ Incomplete sessions: keep in inventory; include in training only when required m
 | 06 | [STAGE_06_TRAINING_PIPELINE.md](./STAGE_06_TRAINING_PIPELINE.md) | 04–05 | Med–High | Completed |
 | 07 | [STAGE_07_MODEL_EVALUATION.md](./STAGE_07_MODEL_EVALUATION.md) | 06 | Med | Completed |
 | 08 | [STAGE_08_OPTIMIZATION_AND_EXPERIMENTS.md](./STAGE_08_OPTIMIZATION_AND_EXPERIMENTS.md) | 07 | Med | Completed |
-| 09 | [STAGE_09_FINAL_VALIDATION_AND_DOCUMENTATION.md](./STAGE_09_FINAL_VALIDATION_AND_DOCUMENTATION.md) | 07–08 | Low–Med | Planned |
+| 09 | [STAGE_09_FINAL_VALIDATION_AND_DOCUMENTATION.md](./STAGE_09_FINAL_VALIDATION_AND_DOCUMENTATION.md) | 07–08 | Low–Med | Completed |
 
 **Execution rule:** implement only the stage explicitly authorized. After each stage, update that stage doc + this master plan, then stop.
 
@@ -254,4 +254,6 @@ All commits in this repository must be **yours alone**.
 
 ## 12. Immediate next step
 
-**Stage 08 is complete.** Authorize Stage 09 (final validation and documentation) when ready. Promoted config: `configs/experiments/final_v1.yaml` (from `ablation_window_32`, selected by calibration MAE). Leaderboard: `documentation/experiments_leaderboard.md`.
+**ML training track (Stages 01–09) is complete.** Frozen candidate: `configs/final_v1.yaml`. Locked metrics: `documentation/evaluation_report_final.md`. Reproduction: `documentation/REPRODUCTION.md`. Limitations: `documentation/LIMITATIONS.md`.
+
+Product tracks (mobile / backend / clinician web) and any public weight release require separate authorization. Do not retune `final_v1` on the locked test report.
