@@ -1,0 +1,88 @@
+# ablation_window_8
+
+**Role:** Shorter temporal context ablation.  
+**Origin:** grid_v1 window_size=8.  
+**Promoted / frozen:** no
+
+## Local artifacts (gitignored)
+
+| File | Path |
+| --- | --- |
+| Checkpoint | `artifacts/models/ablation_window_8/last.ckpt` (95 KB) |
+| Metrics JSON | `artifacts/models/ablation_window_8/evaluation_v1.json` |
+| Volume mirror | `/data/checkpoints/ablation_window_8/last.ckpt` on Modal Volume `rehablens-uco` |
+
+Do **not** commit checkpoints. Keep under `artifacts/`.
+
+## Architecture / config
+
+| Field | Value |
+| --- | --- |
+| Model | Temporal CNN + chain/side/posture conditioning (`TemporalAngleRegressor`) |
+| Feature source | GT2D |
+| Seed | 42 |
+| Window size | 8 |
+| Cameras | [2] |
+| Hidden / emb / dropout | 64 / 8 / 0.1 |
+| Epochs (train) | 20 |
+| Code | `ml/rehablens_ml/models/temporal.py` |
+
+## Metrics (subject-held-out)
+
+Thresholds / conformal quantiles fit on **calibration**; table reports both splits.
+
+| Split | n | MAE (°) | RMSE (°) |
+| --- | ---: | ---: | ---: |
+| Calibration | 14021 | 6.258 | 12.868 |
+| Test | 24804 | 7.411 | 16.423 |
+
+### Selective @ 0.8 target coverage (test)
+
+| Abstention rate | Empirical coverage | Accepted n | Risk MAE (°) |
+| ---: | ---: | ---: | ---: |
+| 0.234 | 0.766 | 19003 | 6.233 |
+
+### Conformal @ 0.9 (test)
+
+| Half-width (°) | Mean width (°) | Empirical coverage |
+| ---: | ---: | ---: |
+| 12.565 | 25.129 | 0.880 |
+
+### Test MAE by exercise
+
+| Exercise | n | MAE (°) | RMSE (°) |
+| --- | ---: | ---: | ---: |
+| `01` | 4797 | 3.943 | 4.663 |
+| `04` | 5912 | 1.414 | 1.725 |
+| `05` | 3645 | 22.862 | 28.892 |
+| `09` | 5324 | 10.747 | 25.322 |
+| `13` | 5126 | 3.121 | 4.664 |
+
+## How to load
+
+```bash
+PYTHONPATH=ml ml/.venv/bin/python - <<'PY'
+from pathlib import Path
+from rehablens_ml.models.temporal import build_temporal_model
+from rehablens_ml.training.checkpointing import load_checkpoint
+
+ckpt = Path('artifacts/models/ablation_window_8/last.ckpt')
+loaded = load_checkpoint(ckpt, map_location='cpu')
+weight = loaded.model_state.get('conv.0.weight')
+n_features = int(weight.shape[1]) if weight is not None else 13
+model = build_temporal_model({
+    'n_features': n_features, 'hidden': 64,
+    'emb_dim': 8, 'dropout': 0.1,
+})
+model.load_state_dict(loaded.model_state)
+model.eval()
+print('loaded', ckpt, 'epoch', loaded.epoch)
+PY
+```
+
+## Related docs
+
+- Leaderboard: `documentation/experiments_leaderboard.md`
+- Final locked report: `documentation/evaluation_report_final.md`
+- Limitations: `documentation/LIMITATIONS.md`
+- Config (frozen): `configs/final_v1.yaml`
