@@ -1,6 +1,6 @@
 # RehabLens — Master Implementation Plan
 
-**Status:** ML training track complete (Stages 01–09) · frozen `final_v1` validated · documentation closed for FYDP ML milestone  
+**Status:** Stages 01–09 complete (GT2D lab path) · MediaPipe product path planned as Stages 10–11 · awaiting Stage 10 authorization  
 **Last updated:** 2026-12-13  
 **Branch:** `master`  
 **Scope of this document:** ML training track on the confidential UCO PhysRehab package (`uco_phyrehab_modal`), aligned with RehabLens selective-assessment goals.
@@ -207,8 +207,14 @@ Incomplete sessions: keep in inventory; include in training only when required m
 | 07 | [STAGE_07_MODEL_EVALUATION.md](./STAGE_07_MODEL_EVALUATION.md) | 06 | Med | Completed |
 | 08 | [STAGE_08_OPTIMIZATION_AND_EXPERIMENTS.md](./STAGE_08_OPTIMIZATION_AND_EXPERIMENTS.md) | 07 | Med | Completed |
 | 09 | [STAGE_09_FINAL_VALIDATION_AND_DOCUMENTATION.md](./STAGE_09_FINAL_VALIDATION_AND_DOCUMENTATION.md) | 07–08 | Low–Med | Completed |
+| 10 | [STAGE_10_MEDIAPIPE_TRAINING.md](./STAGE_10_MEDIAPIPE_TRAINING.md) | 09 | High | Planned |
+| 11 | [STAGE_11_MEDIAPIPE_MOBILE_EXPORT.md](./STAGE_11_MEDIAPIPE_MOBILE_EXPORT.md) | 10 | Med | Planned |
 
 **Execution rule:** implement only the stage explicitly authorized. After each stage, update that stage doc + this master plan, then stop.
+
+### Known gap (Stages 04–09 vs product intent)
+
+The master-plan **product** front-end is MediaPipe / BlazePose. Stages 04–09 delivered a complete GT2D lab-landmark pipeline and froze `configs/final_v1.yaml` on that path. MediaPipe extraction was only smoke-tested. **`final_v1` is not the phone-ready model.** Stages 10–11 exist to extract a full MediaPipe corpus, train/evaluate under the same subject splits, freeze `final_mp_v1`, and export a mobile runtime artifact.
 
 ---
 
@@ -224,6 +230,7 @@ Incomplete sessions: keep in inventory; include in training only when required m
 | No Git remote configured | Cannot push | User connects GitHub remote before push workflow |
 | Overfitting small N (27 subjects) | Weak generalization | Subject-held-out eval; simple baselines first; report confidence |
 | Accidental commit of media | Confidentiality breach | Strengthened `.gitignore`; pre-commit status/diff review |
+| GT2D-trained freeze used on phone MediaPipe | Domain shift / unusable MVP | Stages 10–11: train + freeze MediaPipe models separately (`final_mp_v1`) |
 
 ---
 
@@ -254,6 +261,8 @@ All commits in this repository must be **yours alone**.
 
 ## 12. Immediate next step
 
-**ML training track (Stages 01–09) is complete.** Frozen candidate: `configs/final_v1.yaml`. Locked metrics: `documentation/evaluation_report_final.md`. Reproduction: `documentation/REPRODUCTION.md`. Limitations: `documentation/LIMITATIONS.md`.
+**Authorize Stage 10** ([STAGE_10_MEDIAPIPE_TRAINING.md](./STAGE_10_MEDIAPIPE_TRAINING.md)): full MediaPipe feature extraction on the Volume, then train/eval temporal (+ baselines) with `feature_source: mediapipe`.
 
-Product tracks (mobile / backend / clinician web) and any public weight release require separate authorization. Do not retune `final_v1` on the locked test report.
+Do **not** treat GT2D `configs/final_v1.yaml` as the mobile model. Keep it as the lab baseline. After Stage 10, authorize Stage 11 to freeze `final_mp_v1` and export ONNX for a minimal MediaPipe MVP.
+
+Existing GT2D docs remain valid for the lab track: `documentation/evaluation_report_final.md`, `documentation/REPRODUCTION.md`, `documentation/LIMITATIONS.md`.
