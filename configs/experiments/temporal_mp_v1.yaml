@@ -1,0 +1,49 @@
+# Stage 10 MediaPipe temporal experiment (phone-aligned feature source).
+# Does NOT replace configs/final_v1.yaml (GT2D lab freeze stays historical).
+experiment_id: temporal_mp_v1
+seed: 42
+model_name: temporal
+splits_path: configs/splits/subjects_v1.json
+feature_source: mediapipe
+exercises:
+  - "01"
+  - "04"
+  - "05"
+  - "09"
+  - "13"
+cameras:
+  - 2
+window_size: 32
+epochs: 20
+batch_size: 256
+lr: 0.001
+weight_decay: 0.0001
+abstain_coverage: 0.8
+resume: false
+mixed_precision: false
+model:
+  hidden: 64
+  emb_dim: 8
+  dropout: 0.1
+paths:
+  package_root: uco_phyrehab_modal
+  processed_dir: processed
+  mediapipe_dir: artifacts/mediapipe
+  checkpoints_dir: checkpoints
+  metrics_dir: metrics
+smoke:
+  enabled: false
+  subjects:
+    - subject01
+    - subject02
+    - subject03
+    - subject00
+    - subject04
+    - subject05
+  max_frames_per_clip: 80
+  cameras:
+    - 2
+notes: >
+  Stage 10 phone-aligned temporal model trained on MediaPipe landmarks from
+  RGB (cam2). Architecture matches final_v1 (window 32) for fair comparison;
+  expect higher MAE than GT2D lab landmarks.
