@@ -21,7 +21,7 @@ from rehablens_ml.config import DEFAULT_MODAL_APP_NAME, DEFAULT_MODAL_VOLUME_NAM
 from rehablens_ml.data.window_dataset import build_windows_from_frame_table
 from rehablens_ml.dataset.splits import ALL_SUBJECTS, make_subject_splits
 from rehablens_ml.features.matrix import build_feature_matrix
-from rehablens_ml.features.table_builder import build_gt2d_frame_table
+from rehablens_ml.features.table_builder import build_gt2d_frame_table, load_mediapipe_csv_dir
 from rehablens_ml.logging_utils import get_logger
 from rehablens_ml.training.config import load_experiment_config
 from rehablens_ml.training.trainer import Trainer
@@ -65,13 +65,30 @@ def train_experiment_job(config_dict: dict[str, Any]) -> dict[str, Any]:
     cameras = config.smoke.cameras or config.cameras
     max_frames = config.smoke.max_frames_per_clip if config.smoke.enabled else None
 
-    raw = build_gt2d_frame_table(
-        Path(MOUNT) / PACKAGE_DIR,
-        exercises=config.exercises,
-        cameras=cameras,
-        subjects=subjects,
-        max_frames_per_clip=max_frames,
-    )
+    if config.feature_source == "mediapipe":
+        mp_dir = artifact_root / config.paths.mediapipe_dir
+        raw = load_mediapipe_csv_dir(mp_dir)
+        if subjects:
+            raw = raw[raw["subject"].isin(subjects)]
+        if config.exercises:
+            raw = raw[raw["exercise"].astype(str).str.zfill(2).isin(config.exercises)]
+        if cameras:
+            raw = raw[raw["camera"].astype(int).isin(cameras)]
+        if max_frames is not None and not raw.empty:
+            raw = (
+                raw.sort_values(["subject", "exercise", "camera", "frame_index"])
+                .groupby(["subject", "exercise", "camera"], sort=False)
+                .head(int(max_frames))
+                .reset_index(drop=True)
+            )
+    else:
+        raw = build_gt2d_frame_table(
+            Path(MOUNT) / PACKAGE_DIR,
+            exercises=config.exercises,
+            cameras=cameras,
+            subjects=subjects,
+            max_frames_per_clip=max_frames,
+        )
     if raw.empty:
         raise RuntimeError("No frames available on Volume for experiment")
 
@@ -117,47 +134,77 @@ def train_experiment_job(config_dict: dict[str, Any]) -> dict[str, Any]:
 
 @app.local_entrypoint()
 def main(
+    config: str = "",
     experiment_id: str = "model_v1_pipeline",
     resume: bool = False,
     smoke: bool = False,
     epochs: int = 10,
+    feature_source: str = "gt2d",
 ) -> None:
-    """Run a default temporal experiment on the Volume package."""
-    config_dict: dict[str, Any] = {
-        "experiment_id": experiment_id,
-        "seed": 42,
-        "model_name": "temporal",
-        "feature_source": "gt2d",
-        "exercises": ["01", "04", "05", "09", "13"],
-        "cameras": [2],
-        "window_size": 16,
-        "epochs": epochs,
-        "batch_size": 256,
-        "lr": 0.001,
-        "weight_decay": 0.0001,
-        "abstain_coverage": 0.8,
-        "resume": resume,
-        "model": {"hidden": 64, "emb_dim": 8, "dropout": 0.1},
-        "paths": {
-            "checkpoints_dir": "checkpoints",
-            "metrics_dir": "metrics",
-            "processed_dir": "processed",
-            "mediapipe_dir": "mediapipe",
-            "package_root": PACKAGE_DIR,
-        },
-        "smoke": {
-            "enabled": smoke,
-            "subjects": [
-                "subject01",
-                "subject02",
-                "subject03",
-                "subject00",
-                "subject04",
-                "subject05",
-            ],
-            "max_frames_per_clip": 80,
+    """
+    Run an experiment on the Volume package.
+
+    Prefer ``--config path/to/experiment.yaml`` (reads local file, ships dict to Volume).
+    Without ``--config``, builds a default temporal config (legacy Stage 06 entrypoint).
+    """
+    if config:
+        from pathlib import Path as _Path
+
+        import yaml
+
+        cfg_path = _Path(config)
+        if not cfg_path.is_file():
+            # Allow repo-relative paths when invoked from project root.
+            alt = _Path.cwd() / config
+            cfg_path = alt if alt.is_file() else cfg_path
+        raw_yaml = yaml.safe_load(cfg_path.read_text(encoding="utf-8"))
+        if not isinstance(raw_yaml, dict):
+            raise ValueError(f"Config must be a mapping: {config}")
+        config_dict: dict[str, Any] = dict(raw_yaml)
+        if resume:
+            config_dict["resume"] = True
+        if smoke:
+            smoke_block = dict(config_dict.get("smoke") or {})
+            smoke_block["enabled"] = True
+            config_dict["smoke"] = smoke_block
+        if epochs and config_dict.get("epochs") is None:
+            config_dict["epochs"] = epochs
+    else:
+        config_dict = {
+            "experiment_id": experiment_id,
+            "seed": 42,
+            "model_name": "temporal",
+            "feature_source": feature_source,
+            "exercises": ["01", "04", "05", "09", "13"],
             "cameras": [2],
-        },
-    }
+            "window_size": 16 if feature_source != "mediapipe" else 32,
+            "epochs": epochs,
+            "batch_size": 256,
+            "lr": 0.001,
+            "weight_decay": 0.0001,
+            "abstain_coverage": 0.8,
+            "resume": resume,
+            "model": {"hidden": 64, "emb_dim": 8, "dropout": 0.1},
+            "paths": {
+                "checkpoints_dir": "checkpoints",
+                "metrics_dir": "metrics",
+                "processed_dir": "processed",
+                "mediapipe_dir": "artifacts/mediapipe",
+                "package_root": PACKAGE_DIR,
+            },
+            "smoke": {
+                "enabled": smoke,
+                "subjects": [
+                    "subject01",
+                    "subject02",
+                    "subject03",
+                    "subject00",
+                    "subject04",
+                    "subject05",
+                ],
+                "max_frames_per_clip": 80,
+                "cameras": [2],
+            },
+        }
     result = train_experiment_job.remote(config_dict)
     logger.info("Modal experiment result=%s", result)
