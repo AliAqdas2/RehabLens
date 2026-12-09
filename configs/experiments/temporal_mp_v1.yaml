@@ -1,4 +1,8 @@
-# Stage 10 MediaPipe temporal experiment (phone-aligned feature source).
+# SUPERSEDED 2026-12-13 — do not train.
+# This config targets legacy mp.solutions.pose CSVs in artifacts/mediapipe/
+# (complexity 0, image pixels, no world landmarks, window 32, hidden 64).
+# The phone model is Stage 10 revised: Tasks Pose Landmarker + world landmarks.
+# See plans/STAGE_10_MEDIAPIPE_TRAINING.md.
 # Does NOT replace configs/final_v1.yaml (GT2D lab freeze stays historical).
 experiment_id: temporal_mp_v1
 seed: 42
@@ -44,6 +48,5 @@ smoke:
   cameras:
     - 2
 notes: >
-  Stage 10 phone-aligned temporal model trained on MediaPipe landmarks from
-  RGB (cam2). Architecture matches final_v1 (window 32) for fair comparison;
-  expect higher MAE than GT2D lab landmarks.
+  SUPERSEDED. Diagnostic run only on legacy solutions.pose CSVs
+  (test MAE ~13.45°). Phone path is revised Stage 10 (Tasks + world landmarks).
