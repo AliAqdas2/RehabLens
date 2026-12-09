@@ -37,6 +37,8 @@ train_image = (
         "pandas==2.2.3",
         "scikit-learn==1.5.2",
         "pyyaml==6.0.2",
+        # Required because rehablens_ml.models.__init__ imports TemporalAngleRegressor.
+        "torch==2.4.1",
     )
     .add_local_python_source("rehablens_ml")
 )
