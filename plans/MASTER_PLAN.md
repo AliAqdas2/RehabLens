@@ -1,6 +1,6 @@
 # RehabLens — Master Implementation Plan
 
-**Status:** Stages 01–09 complete (GT2D lab path) · MediaPipe product path planned as Stages 10–11 · awaiting Stage 10 authorization  
+**Status:** Stages 01–09 complete (GT2D lab path). Stage 10 revised: phone model is Tasks Pose Landmarker + world landmarks, not the legacy 2D cache. Stage 11 waits on that winner.  
 **Last updated:** 2026-12-13  
 **Branch:** `master`  
 **Scope of this document:** ML training track on the confidential UCO PhysRehab package (`uco_phyrehab_modal`), aligned with RehabLens selective-assessment goals.
@@ -23,7 +23,7 @@ This continues the existing local direction in `dl/pipeline/` (MediaPipe landmar
 | --- | --- |
 | Input | Per-frame (and optionally short temporal windows of) 2D pose landmarks from RGB, plus camera/view metadata |
 | Target | Ground-truth angles derived from OptiTrack `p3d.txt` (and optionally consistency checks vs `cam*_p2d.txt`) |
-| Exercises (initial) | Chain-conditioned set already used in prior work: `01`, `04`, `05` (knee) and `09`, `13` (upper-arm elevation vs vertical); expand after audit |
+| Exercises | Full catalog `01`–`16` for the MediaPipe phone model (Stage 10–11), with every angle in `exercise_targets.json`: `knee_angle`, `thigh_elevation_vs_vertical`, `upper_arm_elevation_vs_vertical`. Stages 04–09 used only `01`, `04`, `05`, `09`, `13` and are the lab subset. |
 | Front-end pose | MediaPipe / BlazePose (on-device-friendly); not the research novelty |
 | Learnable model | Baseline regressor → temporal / chain-conditioned network → selective prediction head |
 | Reliability layer | Calibration set + conformal / selective risk control (aligned with FYDP proposal) |
@@ -207,14 +207,14 @@ Incomplete sessions: keep in inventory; include in training only when required m
 | 07 | [STAGE_07_MODEL_EVALUATION.md](./STAGE_07_MODEL_EVALUATION.md) | 06 | Med | Completed |
 | 08 | [STAGE_08_OPTIMIZATION_AND_EXPERIMENTS.md](./STAGE_08_OPTIMIZATION_AND_EXPERIMENTS.md) | 07 | Med | Completed |
 | 09 | [STAGE_09_FINAL_VALIDATION_AND_DOCUMENTATION.md](./STAGE_09_FINAL_VALIDATION_AND_DOCUMENTATION.md) | 07–08 | Low–Med | Completed |
-| 10 | [STAGE_10_MEDIAPIPE_TRAINING.md](./STAGE_10_MEDIAPIPE_TRAINING.md) | 09 | High | Planned |
-| 11 | [STAGE_11_MEDIAPIPE_MOBILE_EXPORT.md](./STAGE_11_MEDIAPIPE_MOBILE_EXPORT.md) | 10 | Med | Planned |
+| 10 | [STAGE_10_MEDIAPIPE_TRAINING.md](./STAGE_10_MEDIAPIPE_TRAINING.md) | 09 | High | Revised · legacy 2D extract done, phone re-extract not started |
+| 11 | [STAGE_11_MEDIAPIPE_MOBILE_EXPORT.md](./STAGE_11_MEDIAPIPE_MOBILE_EXPORT.md) | 10 (revised) | Med | Planned |
 
 **Execution rule:** implement only the stage explicitly authorized. After each stage, update that stage doc + this master plan, then stop.
 
 ### Known gap (Stages 04–09 vs product intent)
 
-The master-plan **product** front-end is MediaPipe / BlazePose. Stages 04–09 delivered a complete GT2D lab-landmark pipeline and froze `configs/final_v1.yaml` on that path. MediaPipe extraction was only smoke-tested. **`final_v1` is not the phone-ready model.** Stages 10–11 exist to extract a full MediaPipe corpus, train/evaluate under the same subject splits, freeze `final_mp_v1`, and export a mobile runtime artifact.
+The product front-end is MediaPipe Tasks Pose Landmarker. Stages 04–09 froze `configs/final_v1.yaml` on lab GT2D joints (`final_v1` test MAE 7.135°; geometric GT2D 5.971°). A first Stage 10 pass filled Volume `artifacts/mediapipe/` (132 cam2 CSVs) with legacy `mp.solutions.pose`, complexity 0, and image pixels only. That cache is not the phone contract. Revised Stage 10 re-extracts exercises `01`–`16` with a pinned lite or full `.task` file, keeps world landmarks, and trains every package angle (`knee_angle`, `thigh_elevation_vs_vertical`, `upper_arm_elevation_vs_vertical`). A learned residual is promoted only when it beats geometric 3D by ≥ 0.5° calibration MAE on that full mix, without raising any target kind by more than 1.0°, at window ≤ 16 and hidden ≤ 32. Stage 11 freezes that full-catalog winner and exports TFLite or the geometric function.
 
 ---
 
@@ -230,7 +230,7 @@ The master-plan **product** front-end is MediaPipe / BlazePose. Stages 04–09 d
 | No Git remote configured | Cannot push | User connects GitHub remote before push workflow |
 | Overfitting small N (27 subjects) | Weak generalization | Subject-held-out eval; simple baselines first; report confidence |
 | Accidental commit of media | Confidentiality breach | Strengthened `.gitignore`; pre-commit status/diff review |
-| GT2D-trained freeze used on phone MediaPipe | Domain shift / unusable MVP | Stages 10–11: train + freeze MediaPipe models separately (`final_mp_v1`) |
+| GT2D freeze or legacy `solutions.pose` cache used on device | Domain shift / unusable MVP | Stage 10 trains on the pinned Tasks `.task` file and world landmarks; Stage 11 exports that contract only (`final_mp_v1`) |
 
 ---
 
@@ -261,8 +261,8 @@ All commits in this repository must be **yours alone**.
 
 ## 12. Immediate next step
 
-**Authorize Stage 10** ([STAGE_10_MEDIAPIPE_TRAINING.md](./STAGE_10_MEDIAPIPE_TRAINING.md)): full MediaPipe feature extraction on the Volume, then train/eval temporal (+ baselines) with `feature_source: mediapipe`.
+**Execute revised Stage 10** ([STAGE_10_MEDIAPIPE_TRAINING.md](./STAGE_10_MEDIAPIPE_TRAINING.md)): probe `pose_landmarker_lite` vs `pose_landmarker_full`, extract world-landmark features for exercises `01`–`16` and every angle target, score geometric 3D on that full set, and train a residual only if full-mix calibration MAE improves by ≥ 0.5° without hurting any target kind by more than 1.0°.
 
-Do **not** treat GT2D `configs/final_v1.yaml` as the mobile model. Keep it as the lab baseline. After Stage 10, authorize Stage 11 to freeze `final_mp_v1` and export ONNX for a minimal MediaPipe MVP.
+Do not train `temporal_mp_v1` on `artifacts/mediapipe/`. Do not treat GT2D `configs/final_v1.yaml` as the mobile model. After Stage 10, authorize Stage 11 to freeze `final_mp_v1` and export TFLite or the geometric angle function.
 
 Existing GT2D docs remain valid for the lab track: `documentation/evaluation_report_final.md`, `documentation/REPRODUCTION.md`, `documentation/LIMITATIONS.md`.
