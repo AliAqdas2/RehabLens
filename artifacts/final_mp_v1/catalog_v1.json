@@ -1,0 +1,130 @@
+{
+  "01": {
+    "chain": "lower",
+    "name": "Knee bend no support",
+    "posture": "seated",
+    "route": 0,
+    "side": "left",
+    "target": "knee_angle"
+  },
+  "02": {
+    "chain": "lower",
+    "name": "Knee bend with support",
+    "posture": "seated",
+    "route": 0,
+    "side": "left",
+    "target": "knee_angle"
+  },
+  "03": {
+    "chain": "lower",
+    "name": "Lift extended leg",
+    "posture": "supine",
+    "route": 2,
+    "side": "left",
+    "target": "thigh_elevation_vs_vertical"
+  },
+  "04": {
+    "chain": "lower",
+    "name": "Knee bend bed support",
+    "posture": "supine",
+    "route": 0,
+    "side": "left",
+    "target": "knee_angle"
+  },
+  "05": {
+    "chain": "lower",
+    "name": "Knee bend no support",
+    "posture": "seated",
+    "route": 1,
+    "side": "right",
+    "target": "knee_angle"
+  },
+  "06": {
+    "chain": "lower",
+    "name": "Knee bend with support",
+    "posture": "seated",
+    "route": 1,
+    "side": "right",
+    "target": "knee_angle"
+  },
+  "07": {
+    "chain": "lower",
+    "name": "Lift extended leg",
+    "posture": "supine",
+    "route": 3,
+    "side": "right",
+    "target": "thigh_elevation_vs_vertical"
+  },
+  "08": {
+    "chain": "lower",
+    "name": "Knee bend bed support",
+    "posture": "supine",
+    "route": 1,
+    "side": "right",
+    "target": "knee_angle"
+  },
+  "09": {
+    "chain": "upper",
+    "name": "Shoulder flexion",
+    "posture": "seated",
+    "route": 4,
+    "side": "left",
+    "target": "upper_arm_elevation_vs_vertical"
+  },
+  "10": {
+    "chain": "upper",
+    "name": "Horizontal weighted openings",
+    "posture": "standing",
+    "route": 4,
+    "side": "left",
+    "target": "upper_arm_elevation_vs_vertical"
+  },
+  "11": {
+    "chain": "upper",
+    "name": "External rotation elastic",
+    "posture": "standing",
+    "route": 4,
+    "side": "left",
+    "target": "upper_arm_elevation_vs_vertical"
+  },
+  "12": {
+    "chain": "upper",
+    "name": "Circular pendulum",
+    "posture": "standing",
+    "route": 4,
+    "side": "left",
+    "target": "upper_arm_elevation_vs_vertical"
+  },
+  "13": {
+    "chain": "upper",
+    "name": "Shoulder flexion",
+    "posture": "seated",
+    "route": 5,
+    "side": "right",
+    "target": "upper_arm_elevation_vs_vertical"
+  },
+  "14": {
+    "chain": "upper",
+    "name": "Horizontal weighted openings",
+    "posture": "standing",
+    "route": 5,
+    "side": "right",
+    "target": "upper_arm_elevation_vs_vertical"
+  },
+  "15": {
+    "chain": "upper",
+    "name": "External rotation elastic",
+    "posture": "standing",
+    "route": 5,
+    "side": "right",
+    "target": "upper_arm_elevation_vs_vertical"
+  },
+  "16": {
+    "chain": "upper",
+    "name": "Circular pendulum",
+    "posture": "standing",
+    "route": 5,
+    "side": "right",
+    "target": "upper_arm_elevation_vs_vertical"
+  }
+}

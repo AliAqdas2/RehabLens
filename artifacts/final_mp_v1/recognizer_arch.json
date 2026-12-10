@@ -1,0 +1,12 @@
+{
+  "channels": 64,
+  "dilations": [
+    1,
+    2,
+    4,
+    8
+  ],
+  "dropout": 0.1,
+  "type": "rec_tcn",
+  "window": 64
+}

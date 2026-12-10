@@ -1,0 +1,187 @@
+{
+  "angle": {
+    "geom_col": 9,
+    "input": "features",
+    "layout": "[(j0-j1)/L xyz] [(j2-j1)/L xyz] [vis j0 j1 j2] [geometry deg] [route one-hot x6] [valid]",
+    "outputs": [
+      "quantiles[1,3] = q05, q50, q95 absolute degrees (package convention)"
+    ],
+    "route_cols": [
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+    ],
+    "shape": [
+      1,
+      16,
+      17
+    ],
+    "tflite_ops": [
+      "ABS",
+      "ADD",
+      "EXP",
+      "FULLY_CONNECTED",
+      "LOG",
+      "MUL",
+      "NEG",
+      "PACK",
+      "PAD",
+      "RELU",
+      "STRIDED_SLICE",
+      "SUB"
+    ],
+    "valid_col": 16
+  },
+  "chain_indices": {
+    "lower_left": [
+      23,
+      25,
+      27
+    ],
+    "lower_right": [
+      24,
+      26,
+      28
+    ],
+    "upper_left": [
+      11,
+      13,
+      15
+    ],
+    "upper_right": [
+      12,
+      14,
+      16
+    ]
+  },
+  "contract": "mvp_tasks_v1",
+  "exercises": [
+    "01",
+    "02",
+    "03",
+    "04",
+    "05",
+    "06",
+    "07",
+    "08",
+    "09",
+    "10",
+    "11",
+    "12",
+    "13",
+    "14",
+    "15",
+    "16"
+  ],
+  "landmarker": {
+    "bytes": 9398198,
+    "file": "pose_landmarker_full.task",
+    "mediapipe_version": "0.10.18",
+    "options": {
+      "delegate": "CPU",
+      "input": "decoded RGB (BGR->RGB), upright, unmirrored, no resize",
+      "min_pose_detection_confidence": 0.5,
+      "min_pose_presence_confidence": 0.5,
+      "min_tracking_confidence": 0.5,
+      "num_poses": 1,
+      "output_segmentation_masks": false,
+      "running_mode": "VIDEO",
+      "timestamps": "round(frame_index * 1000 / fps) ms, strictly increasing; fresh landmarker per clip"
+    },
+    "sha256": "5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1",
+    "url": "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task",
+    "variant": "full"
+  },
+  "missing_history_row": "features of a 'not detected' frame (zeros; angle rows keep the route one-hot)",
+  "postures": [
+    "seated",
+    "supine",
+    "standing"
+  ],
+  "recognizer": {
+    "input": "features",
+    "landmarks": [
+      0,
+      7,
+      8,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32
+    ],
+    "layout": "[world xyz minus hip-mid x19] [visibility x19] [detected]",
+    "outputs": [
+      "class_probs[1,16]",
+      "side_probs[1,2]",
+      "posture_probs[1,3]"
+    ],
+    "shape": [
+      1,
+      64,
+      77
+    ],
+    "tflite_ops": [
+      "ADD",
+      "CONCATENATION",
+      "FULLY_CONNECTED",
+      "MEAN",
+      "MUL",
+      "PAD",
+      "SOFTMAX",
+      "STRIDED_SLICE",
+      "SUB"
+    ],
+    "valid_col": 76
+  },
+  "routes": [
+    [
+      "knee_angle",
+      "left"
+    ],
+    [
+      "knee_angle",
+      "right"
+    ],
+    [
+      "thigh_elevation_vs_vertical",
+      "left"
+    ],
+    [
+      "thigh_elevation_vs_vertical",
+      "right"
+    ],
+    [
+      "upper_arm_elevation_vs_vertical",
+      "left"
+    ],
+    [
+      "upper_arm_elevation_vs_vertical",
+      "right"
+    ]
+  ],
+  "sides": [
+    "left",
+    "right"
+  ],
+  "time_base_hz": 15.0,
+  "up_vector_mediapipe_world": [
+    0.0,
+    -1.0,
+    0.0
+  ]
+}

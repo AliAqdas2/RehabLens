@@ -95,7 +95,7 @@ lightning_logs/
 tensorboard/
 tb_logs/
 *.log
-artifacts/
+/artifacts/*
 models_modal/
 mediapipe_modal/
 
@@ -196,3 +196,19 @@ web-build/
 android/app/build/
 ios/build/
 ios/Pods/
+
+# --- Native Android MVP (mobile/android) ---
+mobile/android/.gradle/
+mobile/android/**/build/
+mobile/android/local.properties
+mobile/android/app/src/main/assets/final_mp_v1/
+mobile/android/*.iml
+*.apk
+*.aab
+*.ap_
+
+# --- Final MVP model bundle (tracked on purpose) ---
+# Only the frozen final bundle is tracked; everything else under artifacts/ stays ignored.
+!/artifacts/final_mp_v1/
+!/artifacts/final_mp_v1/**
+/artifacts/final_mp_v1/**/__pycache__/

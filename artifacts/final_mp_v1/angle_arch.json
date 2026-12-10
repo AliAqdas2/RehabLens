@@ -1,0 +1,13 @@
+{
+  "channels": 32,
+  "dilations": [
+    1,
+    2,
+    4,
+    8
+  ],
+  "out_scale": 10.0,
+  "residual": true,
+  "type": "angle_tcn",
+  "window": 16
+}

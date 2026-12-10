@@ -1,0 +1,13 @@
+{
+  "below_goal": "Reached {value} ({lo}-{hi}). Your goal is {goal}.",
+  "below_typical": "Smaller range than typical in our reference recordings.",
+  "goal_reached": "Goal reached: {value} ({lo}-{hi}).",
+  "incomplete_return": "Didn't return fully to the start position.",
+  "poor_tracking": "Can't see you clearly. Move so your whole body is in view, or level the phone.",
+  "rep_counted": "Rep {n} counted.",
+  "tip_shoulder_shrug": "Tip (experimental): try to keep your shoulder relaxed and down.",
+  "tip_torso_lean": "Tip (experimental): try to keep your upper body still.",
+  "too_fast": "That rep was quicker than typical in our reference recordings.",
+  "wrong_exercise": "This looks like {detected}. Your plan says {assigned}.",
+  "wrong_side": "This looks like the other side. Your plan says {assigned}."
+}
