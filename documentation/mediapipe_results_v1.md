@@ -1,4 +1,4 @@
-# MediaPipe results — Stage 10 (in progress)
+# MediaPipe results — legacy diagnostic complete, Tasks training pending
 
 Redacted aggregates only. This file tracks Stage 10 phone-path work. The GT2D
 lab freeze `configs/final_v1.yaml` is unchanged and is **not** a mobile candidate.
@@ -17,22 +17,26 @@ Numbers below are diagnostic context only. **Do not export or promote for the ap
 | Frame GBR | legacy CSV | 13.912 | Baseline suite |
 | `temporal_mp_v1` (w32, h64) | legacy CSV | 13.452 | RMSE 20.564; cal/test windows 13559/23928 |
 
-Vs GT2D `final_v1` test MAE **7.135°** on the same five-exercise subset: MediaPipe
-legacy 2D is ~1.9× worse, as expected for a phone front-end vs OptiTrack-aligned
-lab joints.
+GT2D `final_v1` reported **7.135°** on the same five exercise IDs, using lab
+coordinates and a different set of valid windows. Neither run measures Tasks
+Pose Landmarker accuracy or establishes a phone accuracy ceiling.
 
 Selective@0.8 on this legacy run did not improve risk MAE (13.781° vs 13.452°
 full coverage). Volume metrics: `metrics/temporal_mp_v1/evaluation_mp_v1.json`.
 
-## B. Phone contract (revised Stage 10) — pending
+## B. MVP phone pipeline (Stages 10–13) — pending
 
-Per `plans/STAGE_10_MEDIAPIPE_TRAINING.md` (revision):
+MVP scope, not a clinical release. [Stage 10](../plans/STAGE_10_MEDIAPIPE_TRAINING.md)
+develops recognition and the predicted-route angle on MediaPipe Tasks world
+landmarks for all exercises `01`–`16` and every view `cam0`–`cam4`, using train
+subjects only. Geometry is a matched control.
+[Stage 12](../plans/STAGE_12_REP_COUNTER_AND_CUES.md) adds a rule-based rep
+counter and measurement cues, checked against the same rules on OptiTrack
+traces (reference-checked, not human-verified). No form verdict is produced:
+the [metadata audit](./dataset_inventory.md) found no form ratings or rep events.
 
-- Landmarker: MediaPipe Tasks `PoseLandmarker` (lite vs full probe).
-- Features: world xyz + normalized image xy + visibility; `angle_mp3d`.
-- Exercises: full catalog `01`–`16` and every `exercise_targets.json` angle kind.
-- Models: geometric 3D first; residual w≤16, h≤32 only if cal MAE improves ≥ 0.5°.
-- Cache: `artifacts/mediapipe_tasks/<lite|full>/` (legacy `artifacts/mediapipe/` untouched).
-
-Results for section B will replace the shipping narrative once extraction, selection,
-and the locked test complete.
+[Stage 11](../plans/STAGE_11_MEDIAPIPE_MOBILE_EXPORT.md) owns export, device
+parity, calibration and the single locked test, and assigns each capability
+Validated / Unvalidated / Experimental. Development aggregates (train subjects,
+out-of-fold) will be added here. No Tasks accuracy, counting agreement or phone
+latency has been established yet.

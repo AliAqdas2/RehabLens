@@ -1,122 +1,200 @@
-# Stage 11 — MediaPipe Mobile Freeze and Export
+# Stage 11 — Export, device parity, calibration and the locked test (MVP release R1)
 
-**Status:** Planned · not started  
-**Authorization required:** Yes  
-**Depends on:** Stage 10 completed under the revised phone contract (Tasks landmarker, world landmarks, calibration-selected winner)
+**Status:** Planned, not started.
+**Depends on:** the [Stage 10](./STAGE_10_MEDIAPIPE_TRAINING.md) handoff bundle and the frozen [Stage 12](./STAGE_12_REP_COUNTER_AND_CUES.md) policy.
+**Authorization required:**
+- **STOP C** before calibration subjects are touched.
+- **STOP D** before the single test read.
+
+See [master plan §9](./MASTER_PLAN.md).
+**Modal budget slice:** ≤ $7.
+
+**Release unit:** one pinned MediaPipe Tasks `.task`, the trained recognizer (TFLite), the selected angle path (TFLite head or documented geometry), calibration values, the Stage 12 policy, cue text and a **capability registry** that gives each output its status. Each capability passes or fails its own gate. A failing capability is disabled in the app and does not block the others.
 
 ---
 
-## 1. Objective
+## 1. Verify the handoff
 
-Freeze the Stage 10 winner so the phone runs the **same landmarker file, the same feature function, and the same angle head** that produced the reported metrics. The frozen model covers exercises **`01`–`16` and every angle target** those exercises use. Export the smallest runtime that preserves that accuracy.
+Before any export work, check the Stage 10 `handoff_manifest.json` against the authoritative catalog, split file and Stage 12 policy:
 
-## 2. What this stage ships
+- The `.task` SHA-256, SDK version, options, schema, catalog, split hash, `T` and variant match across checkpoint, policy and manifest.
+- The coverage ledger covers all 16 exercises and five views for recognition. It also covers angle support for every exercise that has `p3d`. Unsupported cells (< 3 subjects) are listed as such.
+- Cache provenance: no smoke, legacy (`mp.solutions.pose`), GT2D, calibration or test inputs.
 
-```text
-camera frame
-  → Pose Landmarker VIDEO  (pinned .task, lite or full from Stage 10)
-  → world xyz + normalized xy + visibility   (mediapipe_feats.py)
-  → angle for that exercise’s target kind
-       knee_angle | thigh_elevation_vs_vertical | upper_arm_elevation_vs_vertical
-  → optional residual δ, ŷ = angle + δ  (only if Stage 10 promoted it)
-  → abstain or show degrees
-```
+Any mismatch stops the stage.
 
-The head is one model. Assigned exercise selects chain, side, posture, and which angle formula runs. Knee bends (`01`, `02`, `04`, `05`, `06`, `08`), straight-leg raises (`03`, `07`), and upper-limb movements (`09`–`16`, including standing) are all in the freeze. A build that only embeds `01, 04, 05, 09, 13` is not `final_mp_v1`.
+## 2. Export
 
-GT2D `final_v1` stays documented as the lab baseline. It is not bundled in the app.
+1. `ml/scripts/export_tflite.py`: pinned converter versions and batch-one eval-mode wrappers.
+   - Export the recognizer, plus the angle head only if Stage 10 selected a learned one.
+   - Use float32 first and smoke-load each model in the TFLite interpreter.
+   - Reject unsupported ops.
+   - float16 is allowed only if it passes §4.1; int8 is out of scope for the MVP.
+2. If geometry won, export no angle model. The angle path is the documented function plus its interval table in `angle_geometry.json`.
+3. Freeze tensor names, shapes, dtypes, history lengths, masks, time base and reset rules in `documentation/mobile_inference_contract.md`.
+   - The recognizer takes landmarks only. It never receives an assignment, true ID or camera.
+   - The angle output is `q05/q50/q95` in absolute degrees in the package convention (Stage 10 §3.3).
+   - The display conversion belongs to Stage 13.
 
-## 3. Scope
+## 3. Android reference implementation
 
-**In scope**
+The target is one recent mid-range Android phone, the **reference device**, recorded by model, OS and SoC. "Supported" means this device only.
 
-- `configs/final_mp_v1.yaml` distinct from `configs/final_v1.yaml`, with exercises `01`–`16` and every target kind from `exercise_targets.json`.
-- Locked evaluation of that id (calibration thresholds, one test readout).
-- Runtime artifact:
-  - Geometric-only winner: no neural net. The contract is the angle function.
-  - Residual winner: **TFLite float32** primary (float16 only after a numeric parity check). ONNX secondary, for desktop parity, under gitignored `artifacts/final_mp_v1/`.
-- `documentation/mobile_inference_contract.md` matched line-for-line to the feature code.
-- `documentation/evaluation_report_final_mp.md`.
-- Short updates to `documentation/REPRODUCTION.md` and `documentation/LIMITATIONS.md` for the MediaPipe path.
-- A fixture parity check: Tasks landmarks → shared feature code → angle within **0.1°** of the training row for the same frame.
+`mobile/android/` (Kotlin):
 
-**Out of scope**
+| Module | Content |
+| --- | --- |
+| `core` | MediaPipe Tasks `PoseLandmarker` (VIDEO mode, same pinned SDK and options), upright unmirrored input, strictly increasing timestamps, accelerometer tilt gate (`T`), feature builder, TFLite runners, angle routing from the **predicted** route, Kotlin port of the Stage 12 counter and cues, reset and gap rules |
+| `harness` | No product UI. File-replay mode (MP4 or landmark fixtures → outputs log) and live-camera benchmark mode |
 
-- React Native screens, navigation, clinician dashboard.
-- Retraining, changing the landmarker, or retuning thresholds after the test readout.
-- Quantizing to int8 unless float TFLite already misses a stated CPU budget (the regressor is tiny; pose dominates).
-- Shipping `pose_landmarker_heavy` or the GT2D checkpoint.
-- A freeze, report, or phone contract that omits any exercise `01`–`16` or any of `knee_angle`, `thigh_elevation_vs_vertical`, `upper_arm_elevation_vs_vertical`.
+Rules:
+- Use a bounded latest-frame queue, one landmarker and one interpreter per model, with reused buffers.
+- Mirror only the preview.
+- Reset on tracking loss, discontinuities, camera switches and route changes. Never show an old angle as current.
+- No network calls, no frame storage.
 
-## 4. Technical approach
+## 4. Parity and device budget (train-partition data and synthetic fixtures only)
 
-1. Copy the Stage 10 winner into `final_mp_v1` only after calibration selection is closed on the full catalog. Record landmarker file name, SHA-256, MediaPipe version, window, hidden, whether the head is geometric or residual, the exercise list `01`–`16`, and the target kind per id.
-2. Run a `validate_final`-style job for `final_mp_v1`. Write the redacted report. Stop. Do not edit the config after reading test MAE.
-3. Export.
-   - Residual: PyTorch → TFLite, with ONNX as the debug twin. Inputs `(1, T, 13)` features plus chain, side, posture ids. Outputs `mu`, `lo`, `hi` where `mu` is the correction or the absolute angle — the contract must say which, and it must match training.
-   - Geometric: export nothing heavier than the documented function `geometric_target_from_joints` on world xyz.
-4. Parity fixture (no dataset video in git): a handful of synthetic landmark objects run through the shared helper, plus one local smoke clip if a developer already has it on disk. Assert the phone formula does not multiply by image size.
-5. Contract document, one section per exercise `01`–`16`:
-   - Name, posture, side, chain, BlazePose indices, and the angle formula (`knee_angle`, `thigh_elevation_vs_vertical`, or `upper_arm_elevation_vs_vertical`).
-   - World landmarks are hip-origin meters; image landmarks stay in `[0, 1]`.
-   - Normalization: proximal origin, scale by proximal–distal length, 3D.
-   - Tensor shape and id maps (`chain`, `side`, `posture`) identical to training.
-   - Abstain score and the calibration threshold (the numeric threshold from the locked run, not a new fit).
-   - Live loop: VIDEO mode, one landmarker, GPU delegate when the OS provides it, regressor on CPU, target camera rate 15–30 fps. Window 8 or 16 frames, causal (no future frames).
-   - Model size: landmarker `.task` size and, if present, TFLite size in KB.
+### 4.1 Numerical parity (host)
 
-## 5. Tasks
+Golden sequences:
+- synthetic landmark fixtures (committed);
+- landmark sequences from a few train-subject clips (kept on the Volume or gitignored locally, never committed).
 
-1. Freeze `configs/final_mp_v1.yaml` and the Volume checkpoint path (or “no checkpoint” if geometric won).
-2. Locked eval → `documentation/evaluation_report_final_mp.md`.
-3. Export TFLite and/or record the geometric function. Smoke-load the file offline.
-4. Write the inference contract. Update REPRODUCTION and LIMITATIONS.
-5. Commit configs and docs. Leave weights and `.task` binaries gitignored unless a later product decision says otherwise. The contract must still name the exact file hash so the app build can fetch it out of band.
+Run them through the Python reference, the TFLite interpreter and the Kotlin `core` (JVM unit tests). Requirements:
+- Angle estimates and interval endpoints agree to ≤ 0.1°.
+- Class probabilities agree within 1e-4.
+- Identical stable decisions, rep events, counts and cues.
 
-## 6. Files involved
+Cover extreme angles, tilt over `T`, mirrored preview, frame drops, tracking loss and recovery, partial cycles and route switches.
+
+### 4.2 Same-RGB parity (device)
+
+Replay a small set of train-subject clips (open question Q2: copying them temporarily to the phone) through Python Tasks and Android Tasks with identical timestamps. Measure:
+- pose misses;
+- world-landmark differences;
+- angle drift: ≤ 0.5° increase in matched macro MAE, no exercise > 1° worse, ≤ 2 points yield loss;
+- count and cue differences.
+
+Delete the clips afterwards and record the deletion.
+
+### 4.3 Live budget (device)
+
+On the reference device, warm up, then run 5 minutes continuously with the full pipeline (landmarker + recognizer + angle + policy). Requirements:
+- ≥ 15 processed fps;
+- p95 capture-to-result latency ≤ 100 ms over the final 2 minutes.
+
+Also report:
+- per-component p50/p95 latency;
+- dropped frames and peak memory;
+- whether thermal throttling occurred;
+- combined artifact size;
+- CPU vs GPU delegate for the landmarker.
+
+These are engineering numbers for one device, not a device-class claim.
+
+If §4 fails and a cheaper option exists (Lite, float16 or a lower processing rate that still meets 15 fps), it may be tried **once** on train data. A changed fingerprint means re-checking §1 and §4.1. Otherwise stop and report.
+
+## 5. Preregistration (frozen at STOP C, before calibration data is read)
+
+Commit (with your approval) `configs/mvp_gates_v1.yaml`, containing:
+- the gate values in §7;
+- the clip-decision definition (§6);
+- the 3-subject support floor;
+- the list of shown vs diagnostic-only exercises;
+- the disclosure text from Stage 10 §2.2.
+
+Nothing in this file changes after calibration starts.
+
+## 6. Calibration (after STOP C)
+
+1. Extract the four calibration subjects, all views, with the frozen fingerprint. Follow Stage 10 accounting.
+2. Run the **exported** pipeline as a host replay (TFLite interpreter + Python policy, parity-checked in §4.1).
+3. Fit only:
+   - the recognizer probability threshold `p_min`, as the smallest value giving route accuracy ≥ 0.95 on accepted decisions;
+   - an angle interval correction per target kind (split conformal, nominal 90%), pooled across exercises within a kind because there are only four subjects.
+4. `T`, the counter and cue parameters, `t_dwell` and the typical bands stay frozen from Stages 10 and 12.
+5. Report calibration support per exercise. Pooled-frame coverage is not a per-subject guarantee, and the report says so.
+6. **Clip decision definition** (used in calibration and test): the clip's outcome is the **last stable decision** before clip end, or "abstain" if none occurred. Time to first stable decision and the number of switches are also reported.
+7. Save `configs/final_mp_v1.yaml` with hashes of:
+   - `.task`, TFLite files, geometry table, catalog, schema, split;
+   - policy, cue text, gates and calibration values;
+   - SDK version, reference-device profile and git commit.
+
+   A private manifest goes to `artifacts/final_mp_v1/` (gitignored) and the Volume.
+
+## 7. Gates (proposed defaults; confirm at STOP C)
+
+All gates use the **predicted** route and apply per exercise and per camera margins. The 80 cells are reported with the worst listed but not individually gated. Any margin with < 3 distinct test subjects with valid reference is **unsupported**: reported, not gated, and the related output stays Unvalidated for that exercise.
+
+| Capability | Reference | Gate to earn the status | Status if passed | If failed |
+| --- | --- | --- | --- | --- |
+| 1. Recognition (closed set) | Clip ID, side, posture | Route accuracy on decided clips ≥ 0.95 and decision coverage ≥ 0.80 overall; per exercise: recall (abstain = miss) ≥ 0.60 and side accuracy ≥ 0.90; per camera: route accuracy ≥ 0.90 | **Validated** for passing exercises; open-set behavior (rest, other movements) always Unvalidated | That exercise's detection is shown as Unvalidated |
+| 2. Angle + interval (`01`–`09`, `13`) | OptiTrack | Per exercise and per camera: 90% interval coverage ≥ 0.85; MAE on correctly routed accepted frames ≤ 15°; yield over all aligned labeled frames ≥ 0.50. Overall selective MAE ≤ unfiltered MAE | **Validated** (level phone, tested views) | Angle hidden for that exercise |
+| 2b. Angle (`10`–`12`, `14`–`16`) | OptiTrack | Metrics reported only | Diagnostic (debug overlay) | — |
+| 3. Rep count | Same counter on test OptiTrack traces | Per exercise: exact-count agreement ≥ 0.70, count MAE ≤ 0.5, completion-event F1 ≥ 0.80 within ±0.5 s | **Unvalidated — reference-checked, not human-verified** | Counting disabled for that exercise |
+| 4a. Range vs goal/typical, incomplete return, too fast | Same rule on test OptiTrack traces | Per cue, per exercise: precision ≥ 0.80 and false cues ≤ 1 per minute | **Unvalidated — reference-checked** | Cue disabled for that exercise |
+| 4b. Wrong side / exercise | Clip labels via simulated assignments | False alarm with the true assignment ≤ 0.05 per clip; detection ≥ 0.80 for side swaps and for movement swaps | **Validated** | Cue disabled |
+| 4c. Poor tracking | Risk–coverage on test angle error | Reported: flagged frames have higher error than unflagged | Unvalidated (always on) | — |
+| 4d. Torso lean, shoulder shrug | None | Firing rates reported, descriptive only | **Experimental**, off by default | — |
+| Device | Reference device | §4.3 | Supported on that device | Demo labeled "below budget" |
+
+**Simulated assignments:** for each test clip, pair its stable prediction once with the true exercise (the cue must stay silent) and with every other exercise (movement swap) and with its side twin (side swap). The cue must fire. Assignment never changes recognition output.
+
+## 8. One locked test (after STOP D)
+
+1. Extract the seven test subjects with the frozen fingerprint. Test clips never leave Modal and are never put on a device.
+2. `ml/modal/validate_tasks.py` (new; does not reuse the GT2D `validate_final.py` data path):
+   - verifies `final_mp_v1.yaml` and `mvp_gates_v1.yaml` hashes;
+   - refuses to run if a completed test-run record exists;
+   - replays each stream chronologically with predicted routing.
+
+   In the same run it computes:
+   - true-route and geometry diagnostics (never fed to the live path);
+   - the OptiTrack reference counter and cues;
+   - the simulated assignments.
+
+   All metrics are computed before anything is written. If the job crashes before the report is written, a rerun is allowed and logged. Once the report exists, no rerun.
+3. Apply §7 mechanically and write `configs/capability_registry_mvp_v1.yaml`. Each capability and exercise gets its status, enabled flag and the evidence pointer. No threshold, checkpoint, exercise list or gate changes after the read. A follow-up needs a new version and new subjects.
+
+## 9. Report and contract
+
+`documentation/evaluation_report_final_mp.md`:
+- the disclosure of prior test and calibration exposure (Stage 10 §2.2);
+- counts of subjects, clips, labeled frames, detected poses, predicted and accepted frames, and rejection reasons;
+- all §7 metrics per exercise and per camera, the worst 80-cell entries, unsupported cells, failures and zeros;
+- device results, with the explicit note that these are engineering results on one device and not clinical validity;
+- cam2 separately for context.
+
+Historical lab and legacy numbers are not matched controls.
+
+`documentation/mobile_inference_contract.md`, organized per exercise:
+- indices, formulas and the display conversion pointer;
+- tensors, history and reset rules, the tilt gate, decision rules;
+- policy parameters, cue priority, capability registry format and timing.
+
+Also update `REPRODUCTION.md`, `LIMITATIONS.md`, the MediaPipe results doc and the master plan.
+
+## 10. Files
 
 | Path | Action |
 | --- | --- |
-| `configs/final_mp_v1.yaml` | Create |
-| `ml/scripts/export_onnx.py` | Reuse for the residual debug export |
-| `ml/scripts/export_tflite.py` | Create when a residual model ships |
-| `documentation/evaluation_report_final_mp.md` | Create |
-| `documentation/mobile_inference_contract.md` | Create |
-| `documentation/REPRODUCTION.md` | Point the phone path at `final_mp_v1` |
-| `documentation/LIMITATIONS.md` | State GT2D vs MediaPipe scope |
-| `plans/STAGE_11_MEDIAPIPE_MOBILE_EXPORT.md` | This plan |
-| `tests/` | Parity: normalized coords, world angle, export I/O names |
+| `ml/scripts/export_tflite.py` | Create |
+| `ml/modal/calibrate_tasks.py`, `ml/modal/validate_tasks.py` | Create |
+| `mobile/android/core`, `mobile/android/harness` | Create |
+| `configs/mvp_gates_v1.yaml`, `configs/final_mp_v1.yaml`, `configs/capability_registry_mvp_v1.yaml` | Create (commit with approval) |
+| `documentation/mobile_inference_contract.md`, `documentation/evaluation_report_final_mp.md` | Create |
+| `tests/test_export_parity.py`, `tests/test_validate_tasks_lock.py` | Create |
+| Model binaries, `.task`, landmark fixtures from the dataset | Never committed (gitignored `artifacts/final_mp_v1/`, Volume) |
 
-## 7. Acceptance criteria
+## 11. Completion checklist
 
-- [ ] `final_mp_v1` is a MediaPipe Tasks model and is not `final_v1`.
-- [ ] Config, locked report, and phone contract include exercises `01`–`16` and every angle kind, with test MAE per exercise and per target.
-- [ ] Landmarker file name and SHA-256 are in the config.
-- [ ] Locked test metrics exist and were not used to retune.
-- [ ] Runtime matches the winner: geometric function, or TFLite under gitignored `artifacts/final_mp_v1/` with an ONNX twin.
-- [ ] Contract uses world landmarks and normalized image coordinates. No pixel scaling.
-- [ ] Parity check ≤ 0.1° against the training feature code.
-- [ ] Learned export, if any, is window ≤ 16 and hidden ≤ 32.
-- [ ] Confidentiality audit clean. Commits sole-authored.
+- [ ] Handoff verified (§1); export loads; contract written.
+- [ ] Numerical, same-RGB and live-budget parity on the reference device (§4).
+- [ ] Gates file committed before calibration (§5); calibration fitted and frozen (§6).
+- [ ] One locked test run; capability registry written mechanically (§8).
+- [ ] Report and contract published, with disclosure. Cost ledger within the $7 slice. No private media, per-subject predictions, binaries or credentials in Git. `configs/final_v1.yaml` unchanged.
 
-## 8. Git commits (expected)
+## 12. Execution log
 
-```text
-feat(training): freeze final_mp_v1 mediapipe configuration
-docs(eval): add final_mp evaluation report
-docs(mobile): add mediapipe inference contract
-docs(stage-11): record mediapipe mobile export completion
-```
-
-## 9. Risks
-
-| Risk | Handling |
-| --- | --- |
-| TFLite numerics drift | Fail the stage if smoke frames differ by > 0.1° from PyTorch; keep float32 |
-| App team swaps in a different `.task` | Contract treats hash mismatch as a different model; do not reuse these metrics |
-| Geometric winner feels “too simple” to export | It is the intended result when the residual misses +0.5°. Document it as the runtime |
-| ONNX-only export repeated from Stage 09 | ONNX is the debug twin. The phone artifact is TFLite or the geometric function |
-
-## 10. Execution log
-
-_Filled after authorization. Stage 10’s legacy 2D cache and `temporal_mp_v1` are not inputs to this freeze._
+_Empty. Filled after authorization._

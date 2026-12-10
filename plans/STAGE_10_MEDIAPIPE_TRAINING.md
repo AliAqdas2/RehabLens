@@ -1,249 +1,233 @@
-# Stage 10 — Phone-aligned MediaPipe Training
+# Stage 10 — MediaPipe Tasks features, recognition and angle (MVP, train subjects only)
 
-**Status:** Revised · ready to execute  
-**Authorization required:** Yes (original 2D extraction authorized 2026-12-13; this revision supersedes that training target)  
-**Depends on:** Stages 01–09 tooling and Volume package
+**Status:** Metadata audit complete. Tasks pipeline not implemented. Legacy diagnostic recorded and superseded (§2).
+**Authorization required:** Yes. Local work (P1) and paid Modal work (P2) are approved separately. See [master plan §9](./MASTER_PLAN.md) for stop points.
+**Scope:** MVP, not a clinical release. This stage covers MVP capabilities 1 (recognition) and 2 (angle with interval). Rep counting and cues are in [Stage 12](./STAGE_12_REP_COUNTER_AND_CUES.md). Export, calibration and the locked test are in [Stage 11](./STAGE_11_MEDIAPIPE_MOBILE_EXPORT.md). The demo app is in [Stage 13](./STAGE_13_DEMO_APP.md).
+**Data:** the 16 train subjects only. Calibration and test subjects are not decoded, extracted or scored here.
+**Modal budget slice:** ≤ $25 of the $50 project cap (§9).
 
 ---
 
 ## 1. Objective
 
-Train one angle model on the **same pose front-end the phone will run**: MediaPipe Tasks Pose Landmarker, world landmarks in, small regressor or pure geometry out. The fit covers the **full exercise catalog `01`–`16` and every angle target** in the package, not the five-exercise lab subset. Maximize held-out angle accuracy inside a live-feedback latency budget.
+Build one causal pipeline on the **frozen** MediaPipe Tasks `PoseLandmarker`, the same `.task` the phone runs. Train only our own small heads on its outputs. From one RGB stream:
 
-`configs/final_v1.yaml` stays the GT2D lab freeze. It is not a candidate for the app.
+1. **Recognize** the exercise (`01`–`16`), anatomical side and posture without being told, or abstain.
+2. **Measure** the target angle in degrees with an uncertainty interval, referenced to OptiTrack, for the exercises where the angle is meaningful (§3.2). Abstain outside validated conditions (§5.4).
 
-## 2. What already happened, and why it does not ship
+Stage 10 delivers the feature contract, development results computed on held-out folds of the 16 train subjects (out-of-fold) and the handoff bundle (§8). It makes **no** claims. Claims are earned only on the Stage 11 locked test.
 
-Stages 04–09 fit and froze a temporal CNN on lab `cam*_p2d.txt` joints (`feature_source: gt2d`).
+`configs/final_v1.yaml` (GT2D lab freeze) and the legacy artifacts stay unchanged and are not app candidates.
 
-| Model | Feature source | Test MAE (°) |
-| --- | --- | ---: |
-| Geometric angle | GT2D cam2 | 5.971 |
-| `final_v1` temporal, window 32, hidden 64 | GT2D cam2 | 7.135 |
+## 2. History and disclosure
 
-On clean lab joints, the geometric angle beat the learned net. The product front-end was always MediaPipe. That path was only smoke-tested.
+### 2.1 What exists
 
-The first Stage 10 pass then extracted a corpus the phone cannot consume:
+Stages 04–09 trained and froze a temporal CNN on lab `cam*_p2d.txt` joints (`feature_source: gt2d`), five exercises (`01, 04, 05, 09, 13`), cam2 only. Test MAE was 7.135° (geometry 5.971°). This is lab context, not a phone result.
 
-| Choice in the 2026-12-13 run | What the phone actually does |
-| --- | --- |
-| `mp.solutions.pose` (legacy graph) | MediaPipe Tasks `PoseLandmarker` (`.task` file) |
-| `model_complexity=0` hardcoded (lite) | A pinned lite **or** full `.task`, chosen by measurement |
-| 3 joints, image **pixels** (`x * width`, `y * height`) | Normalized image coords plus **world** landmarks in meters |
-| `pose_world_landmarks` dropped | World landmarks come from the same pose pass and are the angle signal |
-| `temporal_mp_v1`: window 32, hidden 64, copied from GT2D | Short window; geometric 3D angle first; a small residual only if it earns its keep |
+The first Stage 10 pass (2026-12-13) used the legacy `mp.solutions.pose` API, `model_complexity=0`, three joints in image **pixels** and no world landmarks. It covered the same five exercises on cam2 for all 27 subjects. `temporal_mp_v1` trained on it reached test MAE 13.452° vs 15.399° for 2D geometry ([results §A](../documentation/mediapipe_results_v1.md)). `artifacts/mediapipe/` and `temporal_mp_v1` are **historical only**: do not resume, fine-tune, export or compare them as a matched control.
 
-Extraction itself finished: `n_jobs=132`, `ok_or_skip=132`, **132/132 full CSVs** under Volume `artifacts/mediapipe/` for cam2 × exercises `01,04,05,09,13`. Those files are a legacy 2D-lite cache. **Do not train `temporal_mp_v1` on them and do not promote that run.** The older `dl/pipeline` already stored world landmarks (`mpw_*`) at complexity 1; V2 dropped both.
+### 2.2 Prior exposure of the held-out subjects (must be disclosed in the Stage 11 report)
 
-## 3. Accuracy and efficiency decisions (pre-registered)
+- **Test subjects (7)** were scored in Stage 07, in Stage 08 (test MAE published for all six grid runs), in the Stage 09 locked run and in the legacy MediaPipe evaluation (per-exercise test MAE for `01, 04, 05, 09, 13`). `ml/modal/train_temporal.py` also logs test MAE during training. The legacy extraction ran pose estimation on their cam2 clips.
+- **Calibration subjects (4)** were used for model selection in Stage 08.
+- **Decision (2026-12-13):** treat both groups as unused **for the Tasks pipeline**. No Tasks extraction, feature, prediction or metric has touched them. Stage 10 code must refuse to read them (§4). The Stage 11 report states this exposure history verbatim.
 
-Selection uses **calibration MAE only**. Test is read once after the winner is frozen.
+### 2.3 Implementation gaps (verified in code, 2026-12-13)
 
-**Landmarker.** Probe `pose_landmarker_lite` and `pose_landmarker_full` on the smoke subjects already listed in `temporal_mp_v1.yaml`, camera 2. The probe must include at least one exercise of **each** target kind below (knee, thigh elevation, upper-arm elevation), not only `01/04/05/09/13`. Score = geometric angle MAE from **world** landmarks vs OptiTrack, on calibration subjects in that probe, plus the fraction of frames with all three chain landmarks visible (`visibility ≥ 0.5`). The probe chooses the landmarker. It does not choose which exercises are trained.
-
-- Ship **full** when it beats lite by **≥ 1.0°** calibration MAE or lifts visible-frame rate by **≥ 5 points**.
-- Otherwise ship **lite** (cheaper live loop).
-- Do not extract the corpus with **heavy**. Heavy is a one-clip sanity check only if full visibility collapses.
-
-Pin the chosen `.task` file name and SHA-256 in the experiment notes. Training and the app must load that exact file. Bump the MediaPipe Python package to a Tasks-capable release and record the version (the current image pins `mediapipe==0.10.18` for the legacy graph).
-
-**Full exercise and angle set.** One model, one feature contract, every movement the package defines. Stages 04–09 and the legacy 132-CSV extract used only `01, 04, 05, 09, 13` and only `knee_angle` plus `upper_arm_elevation_vs_vertical`. `thigh_elevation_vs_vertical` was never trained. That subset is retired for this stage.
-
-Labels come from package `exercise_targets.json`. Every id `01`–`16` is extracted, fit, and scored. The `target` string on each id is the angle that id is trained on. All three kinds are in the model:
-
-| Target kind | Angle | Exercises |
+| Location | Current behavior | Required change |
 | --- | --- | --- |
-| `knee_angle` | Interior angle at the knee | `01`, `02`, `04`, `05`, `06`, `08` |
-| `thigh_elevation_vs_vertical` | Thigh vs vertical up | `03`, `07` |
-| `upper_arm_elevation_vs_vertical` | Upper arm vs vertical up | `09`, `10`, `11`, `12`, `13`, `14`, `15`, `16` |
+| `ml/modal/run_mediapipe.py` | `INITIAL_EXERCISES`, cam2 default, requires `p2d` **and** `p3d`, >95 rows = complete, probe list includes test `subject00` | New entrypoint `ml/modal/extract_tasks.py`; legacy file left as is |
+| `features/table_builder.py`, `features/mediapipe_feats.py` | `mp.solutions.pose`; multiplies by width/height; 3 joints | New `features/tasks_landmarks.py`; no pixel scaling |
+| `training/config.py` | `feature_source ∈ {gt2d, mediapipe, pose}` | Add `mediapipe_tasks` with strict schema; production mode rejects others |
+| `ml/modal/train_experiment.py`, `validate_final.py` | Non-legacy sources fall back to GT2D | New `train_tasks.py` and Stage 11 `validate_tasks.py`; unknown source = error |
+| `data/window_dataset.py` | Sorts frames; does not require consecutive indices | Explicit gap masks and resets |
+| `models/temporal.py` | Two stride-1, width-3 convs, last output: 5-frame receptive field | New causal model with stated receptive field (§6) |
+| `dataset/annotations.py` | Skips malformed lines, which can shift later labels | Preserve source indices; mask bad rows |
+| `ml/requirements.txt` | `mediapipe>=0.10.14` (unpinned) | Exact pin (§5.1) |
 
-If the JSON assigns a different kind to an id, the file wins and that id stays in the fit. If it names an angle the code does not compute yet, add that angle in this stage and train it. Do not drop an exercise because it is standing, a straight-leg raise, or outside the old five.
+## 3. Catalog and labels
 
-| ID | Movement | Posture | Side | Chain |
-| --- | --- | --- | --- | --- |
-| 01 | Knee bend, no support | Seated | Left | hip → knee → ankle |
-| 02 | Knee bend, with support | Seated | Left | hip → knee → ankle |
-| 03 | Lift the extended leg | Supine | Left | hip → knee → ankle |
-| 04 | Knee bend, bed support | Supine | Left | hip → knee → ankle |
-| 05 | Knee bend, no support | Seated | Right | hip → knee → ankle |
-| 06 | Knee bend, with support | Seated | Right | hip → knee → ankle |
-| 07 | Lift the extended leg | Supine | Right | hip → knee → ankle |
-| 08 | Knee bend, bed support | Supine | Right | hip → knee → ankle |
-| 09 | Shoulder flexion | Seated | Left | shoulder → elbow → wrist |
-| 10 | Horizontal weighted openings | Standing | Left | shoulder → elbow → wrist |
-| 11 | External rotation, elastic band | Standing | Left | shoulder → elbow → wrist |
-| 12 | Circular pendulum | Standing | Left | shoulder → elbow → wrist |
-| 13 | Shoulder flexion | Seated | Right | shoulder → elbow → wrist |
-| 14 | Horizontal weighted openings | Standing | Right | shoulder → elbow → wrist |
-| 15 | External rotation, elastic band | Standing | Right | shoulder → elbow → wrist |
-| 16 | Circular pendulum | Standing | Right | shoulder → elbow → wrist |
+Read `exercise_targets.json`, `MANIFEST.json` and `completeness.csv` from Volume `rehablens-uco`. The local mini fixture is not the catalog. Persist a hashed catalog `(exercise_id, target_kind, chain, side, posture, formula, units)`. Preserve two-digit IDs. Fail on duplicates, missing entries or unknown target kinds.
 
-`posture_id` must include standing (`10`–`12`, `14`–`16`) as well as seated and supine. Chain indices stay the four BlazePose triplets (lower/upper × left/right). Camera stays **cam2** (phone frontal view). A clip with no `p3d` or no video is logged with a reason and left out of the gradient step. The exercise id is still in the spec, the coverage table, and the results doc. Expected jobs: 27 subjects × 16 exercises × cam2 (432), minus logged gaps.
+| ID | Movement | Posture | Side | Target kind | MVP angle use |
+| --- | --- | --- | --- | --- | --- |
+| 01 | Knee bend, no support | Seated | Left | `knee_angle` | Shown |
+| 02 | Knee bend, with support | Seated | Left | `knee_angle` | Shown |
+| 03 | Lift the extended leg | Supine | Left | `thigh_elevation_vs_vertical` | Shown |
+| 04 | Knee bend, bed support | Supine | Left | `knee_angle` | Shown |
+| 05 | Knee bend, no support | Seated | Right | `knee_angle` | Shown |
+| 06 | Knee bend, with support | Seated | Right | `knee_angle` | Shown |
+| 07 | Lift the extended leg | Supine | Right | `thigh_elevation_vs_vertical` | Shown |
+| 08 | Knee bend, bed support | Supine | Right | `knee_angle` | Shown |
+| 09 | Shoulder flexion | Seated | Left | `upper_arm_elevation_vs_vertical` | Shown |
+| 10 | Horizontal weighted openings | Standing | Left | `upper_arm_elevation_vs_vertical` | Diagnostic only |
+| 11 | External rotation, elastic band | Standing | Left | `upper_arm_elevation_vs_vertical` | Diagnostic only |
+| 12 | Circular pendulum | Standing | Left | `upper_arm_elevation_vs_vertical` | Diagnostic only |
+| 13 | Shoulder flexion | Seated | Right | `upper_arm_elevation_vs_vertical` | Shown |
+| 14 | Horizontal weighted openings | Standing | Right | `upper_arm_elevation_vs_vertical` | Diagnostic only |
+| 15 | External rotation, elastic band | Standing | Right | `upper_arm_elevation_vs_vertical` | Diagnostic only |
+| 16 | Circular pendulum | Standing | Right | `upper_arm_elevation_vs_vertical` | Diagnostic only |
 
-Geometric `angle_mp3d` and the OptiTrack label use the **same** kind for that exercise: knee interior angle, or segment vs vertical. A row from `03` is a thigh-elevation sample. A row from `11` is an upper-arm sample. They are not filtered out and not relabeled as knee angle.
+Chains: knee and thigh use hip → knee → ankle; arm uses shoulder → elbow → wrist.
 
-**Features (phone-identical).** For that exercise’s three-joint chain:
+### 3.1 Labels that exist (and those that do not)
 
-| Field | Source | Notes |
-| --- | --- | --- |
-| `mpw_j{0,1,2}_{x,y,z}` | `pose_world_landmarks` | Hip-origin meters. Primary geometry. |
-| `mp2d_j{0,1,2}_{x,y}` | `pose_landmarks` | **Normalized [0, 1].** Do not multiply by image width/height. |
-| `mp2d_j{0,1,2}_vis` | landmark visibility | Abstain cue. |
-| `angle_mp3d` | world xyz, existing `geometric_target_from_joints(..., dims=3)` | No learned weights. |
-| `angle_mp2d` | normalized xy | Diagnostic only. |
-| `target_deg` | OptiTrack `p3d.txt` | Train label. Never a phone input. |
+- **Recognition:** ID, side and posture for all **2,160** clips (27 subjects × 16 × 5 views), from the [audit](../documentation/dataset_inventory.md). Labels are clip-level and describe the recorded task, not every frame.
+- **Angle:** OptiTrack `p3d` for **395/432** sessions (1,975 views). The other 37 sessions (185 views) feed recognition only. Missing angles get no loss, never a zero.
+- **Not available:** form ratings, fault tags, rep events, rest/other-movement labels, prescriptions. The MVP does not collect them ([future work](./MASTER_PLAN.md#appendix-a--future-work-out-of-mvp-scope)). Never create labels from MediaPipe outputs, confidence, file completeness or the four-rep protocol.
 
-Drop `camera_id` from the model. Training is cam2-only, and the phone has no lab camera index. Keep `chain_id`, `side_id`, `posture_id` (known from the assigned exercise).
+### 3.2 Why some angles are diagnostic only
 
-Normalize world joints the same way as `normalize_chain_xy`: subtract the proximal joint, divide by the proximal–distal length, and extend that helper to 3D. The geometric angle is already scale-invariant.
+For `10–12` and `14–16`, upper-arm elevation is not the clinically relevant motion (horizontal abduction, axial rotation, circumduction) and may barely change. Stage 10 still trains and reports these angles, and Stage 11 still scores them, but the app shows them only in a debug overlay. No range-of-motion cue is ever derived from them.
 
-**Cache path.** `artifacts/mediapipe_tasks/<lite|full>/`. Skip-if-exists must not treat `artifacts/mediapipe/*.csv` as a hit.
+### 3.3 Angle conventions
 
-**Models, smallest first.**
+Training and evaluation use the package definitions:
 
-1. **Geometric 3D** — `angle_mp3d` with no network. This is the efficiency ceiling and, given the GT2D result, the accuracy baseline to beat.
-2. **Residual temporal** — predict a correction `δ` so `ŷ = angle_mp3d + δ`.
-   - Window **8** and **16** only. Window 32 is about one second of lag at 30 fps and lost to geometry on GT2D.
-   - `hidden=32`, `emb_dim=8`, dropout `0.1`. Wider nets stay off unless window 8 and 16 both miss the promotion bar.
-   - Per-frame features: 9 normalized world coords + 3 visibilities + `angle_mp3d` (13) plus the three embeddings.
-3. Promote the residual only when its **calibration MAE is at least 0.5° lower** than geometric 3D on the **full** `01`–`16` mix, and it does not raise calibration MAE by more than 1.0° on any target kind. Otherwise freeze geometric 3D plus abstention. Either winner is scored on every exercise and every angle.
+- **Knee:** interior angle at the knee (≈180° straight).
+- **Elevation:** angle between proximal → middle segment and vertical up (0° = pointing up, 180° = pointing down).
 
-**Abstention.** Fit on calibration only. Score = interval half-width when a residual model exists; otherwise `1 - min(chain visibility)`. Report selective MAE at target coverage 0.8 on test, once.
+How these are shown to the user is a display decision owned by [Stage 13](./STAGE_13_DEMO_APP.md) (open question Q1 in the master plan). Metrics are always reported in the package convention.
 
-**Latency budget (documented, not a second vision model).** One Pose Landmarker in VIDEO mode. The regressor, if any, stays under 100k parameters and is meant to run on CPU in well under a millisecond. Pose is the cost. No RGB angle network.
+## 4. Splits, support and coverage ledger
 
-## 4. Scope
+1. **Split:** `configs/splits/subjects_v1.json` (train 16, calibration 4, test 7), hash recorded. All views and windows of one subject stay together. Every Stage 10 entrypoint loads only train subjects and **fails** if a calibration or test subject ID appears in any input list, cache path or manifest. The only exception is the metadata support table in step 2, which reads `completeness.csv` rows only.
+2. **Support table (metadata only, P2 first step):** count distinct subjects with `p3d` per exercise for each split. Publish it in `documentation/dataset_inventory.md`. Any exercise with < 3 subjects in the test split is marked **unsupported** for angle claims now, before any model exists.
+3. **Coverage ledger:** for each train `(subject, exercise, camera)` slot, record discovered → decoded → pose detected → aligned `p3d` → valid endpoint → loss-contributing, with reason codes. Missing `p2d` never removes a clip. Unresolved processing errors block the handoff.
+4. **Reporting cells:** gates and summaries are **per exercise (16) and per camera (5)**. The 80 exercise × camera cells are reported, with the worst cells listed, but are not individually gated. A cell or margin with < 3 distinct subjects contributing valid references is **unsupported**: reported, excluded from gating, never shown as a perfect score.
 
-**In scope**
+## 5. Phone feature contract
 
-- Tasks Pose Landmarker probe (lite vs full) on the smoke subject set, with every target kind represented.
-- Full re-extraction for all subjects × exercises `01`–`16` × camera `2`, chosen variant only. Every angle kind in `exercise_targets.json` is in the tables.
-- Subject splits: frozen `configs/splits/subjects_v1.json`.
-- Geometric 3D baseline and the residual grid above.
-- Stage 07 metrics (cal ≠ test).
-- Redacted `documentation/mediapipe_results_v1.md` with the landmarker id, coverage per exercise, geometric vs residual, MAE overall and **per exercise and per target kind**, and a short comparison to GT2D `final_v1` as context (that lab number is the five-exercise subset only).
-- Experiment YAMLs under `configs/experiments/` (`temporal_mp_geom_v1`, `temporal_mp_w8_h32`, `temporal_mp_w16_h32`). Retire `temporal_mp_v1.yaml` as a non-shipping reference or point it at the new feature contract. Do not launch it on the legacy CSVs.
+### 5.1 MediaPipe Tasks (non-negotiable)
 
-**Out of scope**
+- Pose source: MediaPipe Tasks `PoseLandmarker` from a `.task` file. Never `mp.solutions.pose` or `model_complexity`. Never trained or fine-tuned.
+- Pin and record in every manifest: SDK version (exact, same on Python and Android), `.task` file name and SHA-256, `running_mode=VIDEO`, `num_poses=1`, detection/presence/tracking confidences, `output_segmentation_masks=False`, input resize/rotation policy and delegate.
+- Variants: **Lite** and **Full** compared on train clips. **Heavy** is excluded unless the P1 device probe (§9) shows it meets the device budget. Variants are never mixed in one checkpoint, cache or bundle.
+- One pose pass per clip. Store per frame: all 33 world landmarks (meters, hip-centered), 33 normalized image xy (+ z), visibility and presence, timestamp (ms), source frame index and detection status. No pixel scaling, no clamping to [0, 1], no filling of missing joints, no visibility overrides.
+- Input: decoded RGB, upright and unmirrored, strictly increasing timestamps from validated video timing, fresh landmarker state per clip.
 
-- React Native UI (Stage 11 owns the runtime contract and export).
-- Editing `configs/final_v1.yaml` or retraining the GT2D freeze.
-- Heavy-landmarker corpus, window 32, hidden 64, end-to-end RGB models.
-- Training or exporting a checkpoint fit only on `01, 04, 05, 09, 13`, or only on `knee_angle`.
-- Public weight release.
+### 5.2 Alignment
 
-## 5. Tasks
+Check RGB vs OptiTrack frame rate, start offset and index correspondence on train clips. Preserve source indices for malformed annotation rows and mask only known-invalid slots. Never compress gaps. Carry masks through windowing, reset history on gaps longer than a fixed limit, and never let a window cross clips or use future frames. The same warm-up, gap and reset rules are written into the mobile contract (Stage 11).
 
-1. Leave `artifacts/mediapipe/` in place as the legacy 2D cache. Do not delete it. Do not train on it.
-2. Add a Tasks extractor that writes world xyz, normalized xy, visibility, `angle_mp3d`, and the OptiTrack target. Share landmark indices and the angle function with `mediapipe_feats.py` so Stage 11 calls the same code.
-3. Run the lite vs full probe. Record the winner and file hash.
-4. Extract the full cam2 corpus for that winner: exercises `01`–`16`, all three angle kinds. Log `ok` / `skip` / `fail` and visibility rate per exercise.
-5. Score geometric 3D on train/cal/test for every exercise and every target kind (fit nothing on test).
-6. Train the two residual configs on that same full mix. Select on calibration with the 0.5° bar and the per-kind cap.
-7. One locked test readout, with a row per exercise and a row per target kind. Write the redacted results doc.
-8. Commit configs and docs only.
+### 5.3 Geometry
 
-## 6. Files involved
+Indices: left hip/knee/ankle `23/25/27`, right `24/26/28`; left shoulder/elbow/wrist `11/13/15`, right `12/14/16`. Labels come from `p3d` with the package vertical `vertical_up_from_package` (OptiTrack `(0, −1, 0)`). `p3d` never enters a feature tensor.
 
-| Path | Action |
+### 5.4 Up direction (decision U1: level phone plus accelerometer, abstain otherwise)
+
+- **Knee angle** does not depend on gravity. It is unaffected by tilt.
+- **Elevation features and geometry** use a fixed up vector `(0, −1, 0)` in the MediaPipe world frame. This assumes the world frame is camera-aligned and the camera is level.
+- **On the phone:** the accelerometer gives camera pitch and roll relative to the upright image. When `max(|pitch|, |roll|) > T` or the accelerometer is unavailable, the app withholds elevation angles, elevation-based rep counts and elevation-based cues, and asks the user to level the phone. Knee outputs and recognition continue. The accelerometer only gates; it is not a model input and does not rotate landmarks, so the phone matches training exactly.
+- **Setting T and validating the assumption (train subjects only, diagnostic, never a model input):**
+  1. Estimate each lab camera's orientation from `p2d`↔`p3d` correspondences (direct linear transform), giving its tilt relative to OptiTrack vertical.
+  2. Measure elevation geometry error vs estimated tilt per camera.
+  3. Check the frame assumption directly: for standing and seated trunk-upright frames, compare MediaPipe world hip-mid → shoulder-mid direction with `(0, −1, 0)`.
+  4. Choose `T` (default 10°) as the largest tilt whose added elevation error stays ≤ 2°. Train and score elevation targets only on lab views with estimated tilt ≤ `T`; report the excluded views. Knee targets and recognition use all views.
+  5. If the world frame turns out not to be camera-aligned (median trunk-vertical deviation > `T` on level views), stop and report. Elevation outputs become Unvalidated and the plan returns to you.
+- Image orientation: portrait and landscape are both accepted; frames are rotated upright before the landmarker, and tilt is measured relative to the upright image axes.
+
+### 5.5 Inputs allowed and forbidden
+
+**Recognition input:** both sides and torso from all 33 landmarks (world xyz, image xy, visibility, presence, masks) plus causal motion features. **Forbidden:** true ID/side/posture, prescription, camera ID, file path, subject, clip duration, future frames and `p3d`.
+
+**Angle input:** per candidate chain (left and right, leg and arm): 9 centered world coordinates scaled by summed bone length, 3 visibilities and the geometric angle. Degenerate chains (bone length < floor, collinear) are masked.
+
+### 5.6 Cache
+
+`artifacts/mediapipe_tasks/<fingerprint>/train/` on the private Volume. The fingerprint covers SDK, `.task` hash, options, schema, alignment policy, catalog and split hash. Writes are atomic with checksums and a completion manifest. Smoke and probe runs use a separate `_smoke/` prefix and can never feed the handoff.
+
+## 6. Models and development protocol
+
+**Folds:** four subject-grouped folds over the 16 train subjects, shared by recognition and angle. Report out-of-fold (OOF) results aggregated over all 16 subjects. Seeds, versions, split hash and config are logged.
+
+### 6.1 Recognition (two levels)
+
+- **Route (6 classes):** `{knee, thigh, arm} × {left, right}`. This is all the angle needs. Only `03/04` and `07/08` (thigh vs knee, same side and posture) are route-critical.
+- **Exercise (16 classes)** plus side and posture, derived from class probabilities. Pairs that may be indistinguishable from landmarks (`01/02`, `05/06`: support vs no support) are reported as such. Classes are not merged in metrics.
+- **Model:** one small causal temporal encoder (dilated causal conv or GRU, about 2–4 s of history at the processed frame rate, receptive field stated and unit-tested) with route and exercise heads. Clip-level loss on causally pooled features. Compare against a pooled-features baseline (logistic regression or GBM).
+- **Decision rule:** a decision is stable when the same class has had probability ≥ `p_min` for ≥ `t_dwell` seconds. Below that, or during a switch, abstain. `p_min` and `t_dwell` are chosen on OOF results; Stage 11 recalibrates the probability threshold on calibration subjects.
+- **Report:** route accuracy and coverage, 16-class balanced accuracy, macro-F1, per-class recall/precision, 16×16 confusion with an abstain column, side/posture accuracy and time to stable decision. All per exercise and per camera.
+
+### 6.2 Angle
+
+- **Candidates:**
+  - (a) world-landmark geometry;
+  - (b) a frame-level MLP on §5.5 inputs;
+  - (c) a causal residual network over 8 or 16 frames, width 32, dilations covering the window.
+
+  Each predicts `q05, q50, q95` (pinball loss + Huber on `q50`). Geometry gets its interval from OOF residual quantiles per target kind.
+- **Routing:** evaluate with true route (diagnostic) and with **predicted** route (what ships). Misroutes and abstentions count against predicted-route coverage. Degrees from different targets are never subtracted.
+- **Selection:** a learned candidate replaces geometry only if its OOF macro MAE (predicted route) is ≥ 0.5° lower, no exercise or camera margin is > 1° worse, and yield is not > 2 points lower. Otherwise geometry ships, with an empirical interval. Both outcomes are valid handoffs.
+- **Report:** MAE, RMSE, bias, p95 error, per-rep range-of-motion error (rep extremes from the OptiTrack trace; method shared with Stage 12), jitter, yield, interval coverage and width. Results are frame-weighted and subject-macro, per exercise and per camera, with the worst 80-cell entries listed. Diagnostic-only exercises (§3.2) are reported in a separate block.
+
+### 6.3 Compute discipline
+
+Per variant (Lite, Full): geometry + MLP + one temporal config × 4 folds × 1 seed. Only the selected recipe is repeated with 3 seeds and refit on all 16 train subjects. No grid beyond this without a new budget approval. CPU workers for extraction; a T4 only if a training job exceeds 30 CPU-minutes.
+
+## 7. Variant choice (Lite vs Full)
+
+Pick the cheaper variant unless the other gives ≥ 1° lower OOF macro MAE (predicted route) **and** passes the device probe from P1 (≥ 15 fps sustained on the reference phone with the landmarker alone). Record the decision and the losing variant's numbers. The choice is final before Stage 12 starts.
+
+## 8. Handoff bundle (consumed by Stage 12 and Stage 11)
+
+Written to `artifacts/mediapipe_tasks/<fingerprint>/handoff_v1/` on the Volume. Stage 11 §1 checks every item.
+
+| File | Content |
 | --- | --- |
-| `ml/rehablens_ml/features/mediapipe_feats.py` | 3D normalize; stop pixel scaling for the phone contract |
-| `ml/rehablens_ml/features/table_builder.py` | Tasks extraction; world landmarks; new columns |
-| `ml/modal/run_mediapipe.py` | New output dir; lite/full probe; stop hardcoding complexity 0 as the corpus |
-| `ml/rehablens_ml/models/temporal.py` | Residual head option (`ŷ = angle_mp3d + δ`) or an equivalent input feature |
-| `configs/experiments/temporal_mp_*.yaml` | Geom + w8/h32 + w16/h32 |
-| `configs/experiments/temporal_mp_v1.yaml` | Mark superseded; do not train |
-| `documentation/mediapipe_results_v1.md` | Create |
-| `tests/` | Feature schema, normalized coords, world-angle fixture |
+| `handoff_manifest.json` | Fingerprint, SDK version, `.task` name and SHA-256, options, split hash, catalog hash, schema version, `T`, variant, git commit |
+| `catalog_v1.json` | Hashed catalog (§3) with the MVP angle-use column |
+| `feature_schema_v1.json` | Ordered feature names, shapes, masks, history lengths, gap and reset rules |
+| `recognizer.ckpt` | Recognition model refit on all train subjects, with `p_min` and `t_dwell` |
+| `angle_head.ckpt` or `angle_geometry.json` | Selected angle path; geometry carries its OOF interval table |
+| `oof_traces/` | Per train clip: OOF predicted route, angle `q05/q50/q95`, aligned OptiTrack angle, masks. **Stage 12 input** |
+| `coverage_ledger.csv`, `support_table.csv` | §4 ledgers |
+| `dev_report.json` | §6 metrics, variant decision, tilt diagnostic |
+| `cost_ledger.json` | Every Modal job: function, wall time, resources, estimated cost |
 
-## 7. Volume layout
+A redacted summary goes into [MediaPipe results §B](../documentation/mediapipe_results_v1.md): aggregates only, no per-subject rows, no weights, no `.task`.
 
-```text
-/data/
-  uco_phyrehab_modal/
-  artifacts/mediapipe/                 # legacy 2D lite cache — do not train
-  artifacts/mediapipe_tasks/lite/      # probe, maybe unused after selection
-  artifacts/mediapipe_tasks/full/      # probe and/or full corpus
-  checkpoints/<experiment_id>/
-  metrics/<experiment_id>/
-```
+## 9. Budget and compute plan
 
-No Drive URLs, videos, raw CSVs, or checkpoints in git.
+The project Modal cap is **$50 total** ([master plan §5](./MASTER_PLAN.md)). This stage's slice is **≤ $25**:
 
-## 8. Validation
+| Step | Cap |
+| --- | ---: |
+| Metadata support table, DLT tilt diagnostic | $1 |
+| Extraction: 16 train subjects × 16 × 5 views = 1,280 clips, Lite + Full | $8 |
+| OOF development (§6.3) | $12 |
+| Refit, 3 seeds, handoff | $4 |
 
-- Probe table: lite vs full, calibration geometric MAE, visibility rate, chosen variant + SHA-256.
-- Corpus coverage: clips ok / failed for every id `01`–`16`, frames with finite `angle_mp3d`, counts per target kind.
-- No subject leakage. Windows stay inside one clip.
-- Winner documented with n, MAE, RMSE, selective@0.8, plus the same metrics per exercise and per target kind. `03` and `07` (thigh elevation) and `10`–`12`, `14`–`16` (standing upper limb) appear in that table.
-- `configs/final_v1.yaml` byte-stable.
-- Phone feature row does not depend on image width or height.
+Before STOP A, P1 times the Tasks landmarker locally on a few train-subject clips and produces a cost estimate. Every Modal job writes to `cost_ledger.json`. If projected spend for this stage exceeds $25, or cumulative project spend would exceed $50, stop and ask. No retries of a failed job beyond one without reporting.
 
-## 9. Expected deliverables
+## 10. Completion checklist
 
-- Tasks feature corpus on the Volume for the chosen landmarker, exercises `01`–`16`.
-- Calibration-selected candidate trained on every exercise and every angle: geometric 3D, or residual window 8/16 hidden 32.
-- Redacted results doc and configs for the Stage 11 freeze.
+- [x] Metadata audit: catalog and 2,160 video slots reconciled; missing supervision identified.
+- [ ] Code: Tasks extraction, schema, alignment, gap masks, two-level recognizer, angle candidates, train-only guard. Unit tests cover all 16 IDs, every formula, mirrored sides, degenerate chains, absent `p2d`, malformed middle rows, gaps, receptive field and no future leakage.
+- [ ] Negative tests: a calibration/test subject in any input fails; `mp.solutions.pose` caches, GT2D fallback and smoke caches cannot produce a handoff.
+- [ ] Exact SDK pin and `.task` SHA-256 recorded; Lite vs Full decided (§7).
+- [ ] Support table published; tilt threshold `T` and frame-alignment check done (§5.4).
+- [ ] OOF results for recognition and angle per exercise and per camera, worst cells listed, unsupported cells marked.
+- [ ] Handoff bundle (§8) complete; cost ledger within the $25 slice.
+- [ ] `mediapipe_results_v1.md` §B updated with redacted development aggregates. `configs/final_v1.yaml` unchanged.
 
-## 10. Git commits (expected)
-
-**Authorship:** sole-authored; no coding-agent `Co-authored-by` trailers.
-
-```text
-feat(mediapipe): extract tasks pose world landmarks
-feat(training): add phone-aligned mediapipe experiment configs
-docs(mediapipe): publish redacted mediapipe_results_v1
-docs(stage-10): record phone-aligned mediapipe training
-```
-
-## 11. Acceptance criteria
-
-- [ ] Corpus is Tasks Pose Landmarker output, not `mp.solutions.pose`.
-- [ ] Chosen variant is lite or full, justified by the pre-registered probe.
-- [ ] Rows contain world xyz and normalized image xy (no pixel scaling).
-- [ ] Training, selection, and the locked test use exercises `01`–`16` and every target kind (`knee_angle`, `thigh_elevation_vs_vertical`, `upper_arm_elevation_vs_vertical`, plus any other kind named in `exercise_targets.json`).
-- [ ] Geometric 3D is scored on that full set; a residual model is kept only if it clears +0.5° overall calibration MAE and stays within +1.0° on each target kind.
-- [ ] Window ≤ 16 and hidden ≤ 32 on any learned model that ships.
-- [ ] Held-out test metrics and selective@0.8 written once, overall and per exercise and per target kind.
-- [ ] GT2D `final_v1` unchanged. Legacy `artifacts/mediapipe/` not used as the training source.
-- [ ] No confidential media or checkpoints committed. Commits sole-authored.
-
-## 12. Risks
-
-| Risk | Handling |
-| --- | --- |
-| Tasks API differs across MediaPipe versions | Pin package version and `.task` SHA-256 |
-| Full landmarker too slow on device | Probe prefers lite inside 1.0°; Stage 11 records the delegate and fps |
-| World-landmark MAE high on standing upper-limb or straight-leg raise | Report every exercise and every angle; abstain on low visibility; do not drop the id from the model |
-| Someone resumes `temporal_mp_v1` on the old CSVs | Config marked superseded; new directory; separate experiment ids |
-| Pose failures | Status CSV; train on finite `angle_mp3d` rows; count drops |
-
-## 13. Execution log
+## 11. Execution log
 
 ### 2026-12-13 — Legacy extraction (superseded)
 
 - Inventory before the run: 132 expected jobs, 0 full CSVs, 29 truncated smoke CSVs, 103 missing.
-- `modal run modal/run_mediapipe.py --no-smoke` with hardcoded `model_complexity=0`.
-- Summary: `n_jobs=132`, `ok_or_skip=132`, `status_counts={skipped_exists:75, ok:57}`.
-- Post-extract: **132/132** full CSVs, 0 truncated, under `artifacts/mediapipe/`.
-- Commits on that path: `bcf0b76`, `42f3500`, `828122f`.
-- Those CSVs stay on the Volume as a diagnostic cache. They are not the Stage 10 training set after this revision.
-
-### 2026-12-13 — Plan revision
-
-- Training target moved to Tasks Pose Landmarker + world landmarks + geometric 3D, with a small residual only if calibration MAE improves by ≥ 0.5°.
-- `temporal_mp_v1` (window 32, hidden 64, legacy 2D pixels) is not the phone model.
-
-### 2026-12-13 — Full catalog
-
-- Phone model scope set to exercises `01`–`16` and every angle target in `exercise_targets.json`, including `thigh_elevation_vs_vertical` (`03`, `07`) and standing upper-limb ids `10`–`12`, `14`–`16`.
-- The five-exercise subset remains the historical GT2D lab track only.
+- `modal run modal/run_mediapipe.py --no-smoke`, hardcoded `model_complexity=0`, cam2, `01/04/05/09/13`, all 27 subjects.
+- Result: `n_jobs=132`, `status_counts={skipped_exists:75, ok:57}`; 132/132 CSVs under `artifacts/mediapipe/`.
+- Commits: `bcf0b76`, `42f3500`, `828122f`, `9b7a574`.
 
 ### 2026-12-13 — Legacy diagnostic train (deviation; not promoted)
 
-- Before the revision was applied as the active training target, `temporal_mp_v1` was trained and evaluated on the legacy `artifacts/mediapipe/` CSVs.
-- Train: 20/20 epochs; Volume `checkpoints/temporal_mp_v1/last.ckpt`. Client heartbeat dropped once after epoch 20; `--resume` confirmed epoch 20 and rewrote metrics (`test_mae≈13.452`).
-- Eval (Stage 07): `metrics/temporal_mp_v1/evaluation_mp_v1.json` — test MAE **13.452°**, RMSE 20.564°, geometric MP 15.399°, selective@0.8 risk MAE 13.781° (no gain vs full coverage).
-- Baselines on same CSVs: GBR 13.912°, MLP 14.694°.
-- Config marked `SUPERSEDED`; results recorded in `documentation/mediapipe_results_v1.md` §A as diagnostic only.
-- **Revised Stage 10 tasks (Tasks landmarker, world landmarks, `01`–`16`) remain Pending.** Execution stopped for explicit confirmation before starting the Tasks rewrite under the revised acceptance criteria.
+- `temporal_mp_v1` (window 32, hidden 64), 20/20 epochs; one heartbeat drop, resumed at epoch 20.
+- Stage 07 evaluation on calibration and **test** subjects: test MAE 13.452°, RMSE 20.564°, geometry 15.399°, selective@0.8 13.781°. Baselines: GBR 13.912°, MLP 14.694°.
+- Config marked `SUPERSEDED`; results in `mediapipe_results_v1.md` §A. Exposure recorded in §2.2.
+
+### 2026-12-13 — Plan revisions
+
+- Full catalog `01`–`16` and five views adopted; cam2/five-exercise scope kept only as the historical lab track.
+- Scope reset to MVP: no annotation, clinician or new recordings. Rep counting and cues moved to Stage 12, demo app to Stage 13. Up direction decision U1. Gates per exercise and per camera with a 3-subject support floor. Modal cap $50.

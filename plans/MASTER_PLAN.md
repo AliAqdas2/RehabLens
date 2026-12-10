@@ -1,45 +1,54 @@
 # RehabLens — Master Implementation Plan
 
-**Status:** Stages 01–09 complete (GT2D lab path). Stage 10 revised: phone model is Tasks Pose Landmarker + world landmarks, not the legacy 2D cache. Stage 11 waits on that winner.  
-**Last updated:** 2026-12-13  
-**Branch:** `master`  
-**Scope of this document:** ML training track on the confidential UCO PhysRehab package (`uco_phyrehab_modal`), aligned with RehabLens selective-assessment goals.
+**Status:**
+- Done: lab baseline (Stages 01–09), legacy MediaPipe diagnostic, package metadata audit.
+- Pending: MVP Stages 10–13 (Tasks features, recognition and angle; rep counter and cues; export and locked test; demo app).
+- Scope: **MVP, not a clinical release.**
+
+**Last updated:** 2026-12-13
+**Branch:** `master`
+**Scope of this document:** ML and app track on the confidential UCO PhysRehab package (`uco_phyrehab_modal`).
 
 ---
 
-## 1. Project objectives and intended model
+## 1. Objectives and MVP scope
 
-RehabLens assesses clinician-assigned rehabilitation exercises from a single RGB phone camera. The research contribution is **calibrated, selective assessment**: report joint/phase findings only when view quality and joint visibility support them; otherwise abstain and (where possible) ask the user to reposition the camera.
+RehabLens uses **one RGB phone camera** and the frozen MediaPipe Tasks `PoseLandmarker` to recognize a rehabilitation exercise, measure its joint angle, count reps and give measurement-based cues. It abstains whenever the evidence is not good enough.
 
-For the UCO PhysRehab training track, the measurable ML objective is:
+### 1.1 MVP capabilities and status labels
 
-> Predict **OptiTrack-referenced kinematic targets** (primarily limb flexion / elevation angles) from **monocular pose features**, under **subject-aware splits**, with an explicit **uncertainty / abstention** layer.
+| # | Capability | Reference available | Target status |
+| --- | --- | --- | --- |
+| 1 | Recognize exercise, side and posture from one stream, without being told | Clip metadata (2,160 clips) | **Validated** (closed set) per exercise if its gate passes. Open-set behavior is Unvalidated. |
+| 2 | Angle with uncertainty interval, OptiTrack-referenced (`01`–`09`, `13`) | OptiTrack `p3d` (395/432 sessions) | **Validated** under level-phone conditions on tested views. `10`–`12`, `14`–`16`: diagnostic only. |
+| 3 | Rule-based rep counting | Same counter on OptiTrack traces | **Unvalidated — reference-checked, not human-verified** |
+| 4 | Measurement cues: range vs goal/typical, incomplete return, rep too fast, poor tracking, wrong side/exercise | OptiTrack-driven rule (range, return, speed); clip labels (wrong side/exercise) | Range/return/speed: **Unvalidated (reference-checked)**. Wrong side/exercise: **Validated** if its gate passes. Poor tracking: Unvalidated. |
+| 4e | Torso lean, shoulder shrug tips | None | **Experimental**, off by default |
 
-This continues the existing local direction in `dl/pipeline/` (MediaPipe landmarks → angle regression → subject-grouped evaluation → ONNX/export path), rather than introducing an unrelated architecture.
+**Label definitions:**
+- **Validated:** passed a gate preregistered in `configs/mvp_gates_v1.yaml` on the single locked test, against an independent reference that defines the output itself.
+- **Unvalidated:** shipped, but nothing independent confirms its meaning. Where marked "reference-checked", the phone output agrees with the same rule run on OptiTrack. A failed gate disables the output instead.
+- **Experimental:** no reference of any kind; off by default; worded as a tip.
 
-### Primary prediction task
+### 1.2 Hard rules
 
-| Item | Decision |
-| --- | --- |
-| Input | Per-frame (and optionally short temporal windows of) 2D pose landmarks from RGB, plus camera/view metadata |
-| Target | Ground-truth angles derived from OptiTrack `p3d.txt` (and optionally consistency checks vs `cam*_p2d.txt`) |
-| Exercises | Full catalog `01`–`16` for the MediaPipe phone model (Stage 10–11), with every angle in `exercise_targets.json`: `knee_angle`, `thigh_elevation_vs_vertical`, `upper_arm_elevation_vs_vertical`. Stages 04–09 used only `01`, `04`, `05`, `09`, `13` and are the lab subset. |
-| Front-end pose | MediaPipe / BlazePose (on-device-friendly); not the research novelty |
-| Learnable model | Baseline regressor → temporal / chain-conditioned network → selective prediction head |
-| Reliability layer | Calibration set + conformal / selective risk control (aligned with FYDP proposal) |
+- Never say "correct form" or equivalent. There is no trained or clinical form verdict.
+- Stay silent when the measurement interval does not support a cue.
+- Never create labels from model predictions.
 
-### Explicit non-goals (for this ML track)
+### 1.3 Non-goals
 
-- Full clinical product UI (patient app / clinician dashboard) — separate tracks.
-- Diagnosing injury or prescribing treatment.
-- Training a foundation vision model from raw pixels as the default path.
-- Redistributing or publishing the confidential dataset.
+- Clinical validation, form correctness judgments, diagnosis or prescription.
+- Annotation, clinician input, new recordings, ethics process (see [Appendix A](#appendix-a--future-work-out-of-mvp-scope)).
+- iOS, multiple devices, product-grade UI, backend or clinician dashboard.
+- Training or fine-tuning the pose model; end-to-end video models.
+- Redistributing the confidential dataset.
 
 ---
 
 ## 2. Dataset overview
 
-### Expected confidential package layout
+### Confidential package layout
 
 ```text
 uco_phyrehab_modal/
@@ -56,16 +65,15 @@ uco_phyrehab_modal/
     │       └── p3d.txt
 ```
 
-### Known facts from local documentation (`dl/DATASET.md`)
+### Facts from the [metadata audit](../documentation/dataset_inventory.md)
 
-- 27 subjects (`0`–`26` / `subject00`–`subject26`), 16 exercise IDs, 5 RGB cameras.
-- Labels are **pose coordinates** for the exercised limb (3 joints), not exercise class labels.
-- Annotation completeness is **not uniform**; some sequences lack `p2d`/`p3d`.
-- Multi-view is available; frontal views are historically more reliable for angles.
+- 27 subjects, 16 exercise IDs, 5 RGB cameras. All **2,160** video slots exist with consistent ID, side and posture.
+- OptiTrack `p3d` (3 joints of the exercised limb) exists for **395/432** sessions (1,975 views). The other 185 views feed recognition only. Exercises `10` (16 subjects) and `14` (15) have the least angle support.
+- There are no form ratings, rep events, rest/other labels or prescriptions.
 
-### Local legacy copy (do not commit)
+### Local legacy copy
 
-Untracked `dl/` already contains `clips_mp4/`, large JSON dumps, Modal scripts, and exports. Treat it as reference only. The authoritative training package for this workflow is the Google Drive `uco_phyrehab_modal` archive referenced via local `.env` (never committed).
+`dl/` is legacy reference material and is gitignored in full. The authoritative package lives on Modal Volume `rehablens-uco`. The Drive URL exists only in the local `.env`.
 
 ### Confidentiality posture
 
@@ -73,89 +81,76 @@ Untracked `dl/` already contains `clips_mp4/`, large JSON dumps, Modal scripts, 
 | --- | --- |
 | Share URL only in local `.env` | `.gitignore` covers `.env` / `.env.*` |
 | No URL in code, docs, commits, CI | Code reads env / Modal Secret; logging redacts |
-| Archives, videos, annotations untracked | Strengthened `.gitignore` for media, zips, `uco_phyrehab*`, `dl/` data |
-| Modal download uses Secret / env | Stage 01 + Stage 02 |
-
-**Acquisition note:** Stage 02 tooling + detached Modal download/extract completed. Authoritative package lives on Modal Volume `rehablens-uco` (`uco_phyrehab_modal/`). Local `.env` holds `UCO_PHYREHAB_GDRIVE_URL` only on disk (never committed).
+| Archives, videos, annotations, landmarks, weights untracked | `.gitignore` (media, zips, `uco_phyrehab*`, `dl/`, `artifacts/`) |
+| Dataset clips never on a phone except temporary train-subject parity replays (pending Q2); test clips never leave Modal | Stage 11 §4.2, §8 |
 
 ---
 
-## 3. Proposed model architecture and rationale
-
-### Recommended stack (justified)
+## 3. Architecture
 
 ```text
-RGB frame
-  → MediaPipe Pose (33 landmarks, visibility)
-  → kinematic features (joint angles, bone lengths ratios, view cues)
-  → [optional short temporal window]
-  → regressor (baseline MLP / GBR → PyTorch temporal model)
-  → angle estimate ŷ
-  → uncertainty / conformal gate → {emit ŷ, abstain, request reposition}
+RGB frame (phone, upright, unmirrored) + accelerometer tilt gate
+  → MediaPipe Tasks PoseLandmarker (pinned .task, VIDEO mode, 1 pose)
+  → 33 world + image landmarks, visibility, presence, causal history
+  → recognizer: route (6) and exercise (16) + side/posture, or abstain      [Stage 10]
+  → predicted route → angle q05/q50/q95 (learned head or geometry)          [Stage 10]
+  → rule-based rep counter + measurement cue policy                          [Stage 12]
+  → capability registry decides what is shown                               [Stage 11]
+  → demo app: exercise, angle ± interval, reps, cues                        [Stage 13]
 ```
 
-**Why this, not a new end-to-end video CNN by default?**
+**Up direction (decision U1):**
+- Elevation uses a fixed up `(0, −1, 0)` in the MediaPipe world frame.
+- The phone accelerometer gates it: when tilt > `T`, elevation outputs, elevation counts and elevation cues abstain.
+- Knee angles do not depend on gravity.
+- `T` and the camera-aligned frame assumption are checked on train data (Stage 10 §5.4).
 
-1. Matches RehabLens product constraint: on-device live cues need a lightweight pose front-end.
-2. Matches available GT: limb-local OptiTrack joints → angles, not dense mesh supervision.
-3. Prior V1 Modal pipeline already proved subject-grouped MediaPipe→angle training on this corpus.
-4. Research novelty sits in **view-conditioned reliability / selective assessment**, not reinventing pose estimation.
-
-### Alternatives considered (defer unless Stage 04–05 evidence demands change)
-
-| Alternative | Pros | Cons | When to revisit |
-| --- | --- | --- | --- |
-| End-to-end RGB → angle CNN/Transformer | May reduce MediaPipe bias | Heavy, harder on-device, needs more data/compute | If MediaPipe MAE plateaus and compute allows |
-| Direct 3D lifting network | Closer to OptiTrack space | Overkill if 2D angles suffice for selected views | If view-robust 3D error is primary metric |
-| Pure multi-view fusion at train+test | Best lab accuracy | Phone product is monocular at inference | Train with multi-view consistency; infer monocular |
-
-**Decision for roadmap:** monocular inference; use multi-view during training/evaluation for robustness and view-reliability analysis. Keep MediaPipe as default front-end through baseline; revisit only with measured failure analysis.
+**Training views:** each lab camera is a separate monocular example. All views of a subject share one split. No view fusion or lab-only inputs on the phone.
 
 ---
 
-## 4. System architecture (ML track)
+## 4. System architecture
 
 ```text
-Developer laptop                     Modal
-─────────────────                    ─────────────────────────────
-.env (secret URL)  ──Secret──►       Volume: raw clips + derived
-plans/, src/ml/    ──deploy──►       MediaPipe workers
-configs/           ──run────►        GPU train / eval
-                                     Checkpoints on Volume (not git)
+Developer laptop                     Modal                                Reference Android phone
+─────────────────                    ─────────────────────────────        ────────────────────────
+.env (secret URL)  ──Secret──►       Volume: raw clips + Tasks cache      mobile/android (core, harness, app)
+plans/, ml/        ──deploy──►       CPU extraction, small training       side-loaded .task + .tflite
+configs/           ──run────►        calibration, locked test             no network, no storage
+                                     checkpoints + cost ledger
 ```
 
-Git holds: code, configs, plans, redacted metrics summaries, tests.  
-Git never holds: videos, archives, raw annotations dumps, `.env`, checkpoints, secrets.
+Git holds code, configs, plans, redacted aggregate metrics and tests. Git never holds:
+- videos, archives, annotations or landmark dumps;
+- `.env`, checkpoints, `.task` or `.tflite` files;
+- secrets.
 
 ---
 
-## 5. Modal infrastructure and compute strategy
+## 5. Modal compute and budget
 
-| Concern | Approach |
-| --- | --- |
-| Dataset download | One-time (or checksum-gated) download into Modal Volume / private local cache |
-| Extraction | Remote extract; persist under Volume paths |
-| MediaPipe | CPU/GPU workers; skip-if-exists caching per subject/exercise/camera |
-| Training | T4 (or better) GPU jobs; seed + config logged |
-| Checkpoints | Modal Volume + optional local `artifacts/` (gitignored) |
-| Secrets | Modal Secret for Drive URL / cookies if required; never inline |
-| Resume | Skip completed MediaPipe CSVs; checkpoint resume for longer trains |
+**Cap: $50 total Modal spend for Stages 10–13**, counted from 2026-12-13. Earlier spend is excluded. Stop and ask before exceeding it, or before any stage exceeds its slice.
 
-Existing apps/volumes referenced in legacy code (`uco-ex01`, `uco-multi-ex`) inform naming; Stage 01 will define a clean V2 naming scheme (e.g. `rehablens-uco`) without embedding credentials.
+| Slice | Cap | Content |
+| --- | ---: | --- |
+| Stage 10 | $25 | Support table, tilt diagnostic, train-only extraction (Lite + Full), out-of-fold development, refit |
+| Stage 12 | $3 | Counter and cue tuning and reference checks over cached traces |
+| Stage 11 | $7 | Calibration + test extraction (one variant, 11 subjects × 80 clips), calibration fit, locked test |
+| Reserve | $15 | Only with explicit approval |
+
+- Every Modal job appends to a cost ledger (function, wall time, resources, estimated cost). Totals are checked against the Modal usage page at each stop point.
+- Extraction runs on CPU workers. A GPU is used only if a training job exceeds 30 CPU-minutes.
+- Smoke runs use a separate cache prefix and never feed a handoff.
+- Resume reuses only complete, fingerprint-matched shards and checkpoints.
 
 ---
 
-## 6. Data acquisition and preprocessing strategy
+## 6. Data strategy
 
-1. Secure download from Drive using env-sourced URL → confirm token / large-file flow → extract privately.
-2. Parse `MANIFEST.json`, `completeness.csv`, `exercise_targets.json`, `PROJECT_CONTEXT.md`.
-3. Build a **subject-aware inventory** (which cams/annotations exist).
-4. Derive angle targets per `exercise_targets.json` / documented joint chains.
-5. Align frames across video, `p2d`, `p3d` (drop or flag misaligned frames; do not silently train on mismatches).
-6. Run MediaPipe where needed; store derived features, not raw videos, in training tables.
-7. Split **by subject** (train / calibration / test), never by random frames.
-
-Incomplete sessions: keep in inventory; include in training only when required modality for that experiment is present; document exclusion reasons.
+1. The metadata support table per split and exercise comes first (Stage 10 §4). Exercises with < 3 test subjects with `p3d` are marked unsupported for angle claims before any model exists.
+2. Extract MediaPipe Tasks landmarks for every available view of **train subjects** in Stage 10. Calibration and test are extracted only in Stage 11, after STOP C and STOP D respectively.
+3. Align RGB and `p3d` preserving source indices. Mask invalid slots, never compress gaps. Missing `p2d` never removes a clip. Missing `p3d` removes only the angle loss.
+4. Keep a coverage ledger with reason codes from discovery to loss contribution or scored prediction.
 
 ---
 
@@ -163,58 +158,65 @@ Incomplete sessions: keep in inventory; include in training only when required m
 
 | Split | Role |
 | --- | --- |
-| Train subjects | Fit regressor |
-| Calibration subjects | Temperature / conformal thresholds for selective prediction |
-| Test subjects | Report MAE/RMSE, coverage, selective risk |
+| Train (16) | Four subject-grouped folds for recognition, angle, counter and cue development; refit on all 16 |
+| Calibration (4) | Stage 11 only: recognizer threshold and angle interval correction |
+| Test (7) | Stage 11 only: one locked read of the frozen pipeline |
 
-**Metrics**
+**Disclosure:** the calibration and test subjects were used by the lab track:
+- Stage 08 selected on calibration.
+- Stages 07–09 and the legacy MediaPipe evaluation scored the test subjects.
 
-- Angle MAE / RMSE (degrees), overall and per exercise / camera / posture.
-- Calibration: expected calibration error or interval coverage vs nominal level.
-- Selective prediction: risk–coverage curve; abstention rate at target risk.
-- MediaPipe-only geometric baseline vs learned model.
-- Optional: agreement with GT2D-derived angles as a secondary check.
+By decision (2026-12-13) they are treated as unused **for the Tasks pipeline**. Stage 10 code refuses to read them. The final report states this history.
 
-**Leakage controls**
+**Gates:**
+- Applied per exercise and per camera; the 80 exercise × camera cells are reported with the worst listed but not individually gated.
+- Any margin with < 3 distinct subjects with valid reference is unsupported.
+- Proposed values are in Stage 11 §7. They are frozen in `configs/mvp_gates_v1.yaml` at STOP C, before calibration data is read.
 
-- Group by `subject` for all splits and CV folds.
-- No subject appears in more than one of {train, cal, test}.
-- Temporal windows stay within the same subject/session/camera clip.
-
----
-
-## 8. Expected deliverables
-
-- Hardened repository hygiene for confidential data.
-- Secure dataset acquisition + audited inventory.
-- Preprocessing and feature pipelines with tests.
-- Baseline and improved models with reproducible Modal configs.
-- Evaluation reports (redacted) and selective-assessment results.
-- Documentation suitable for FYDP mid-year / final review.
+**Leakage controls:**
+- Group by subject everywhere.
+- Windows never cross clips and never use future frames.
+- Recognition never sees assignment, camera ID or reference data.
+- Angles are routed by prediction, not by the true label.
 
 ---
 
-## 9. Stage map and dependencies
+## 8. Deliverables
 
-| Stage | Document | Depends on | Complexity | Status |
-| --- | --- | --- | --- | --- |
-| 01 | [STAGE_01_ENVIRONMENT_AND_SECURITY.md](./STAGE_01_ENVIRONMENT_AND_SECURITY.md) | — | Low–Med | Completed |
-| 02 | [STAGE_02_DATASET_ACQUISITION_AND_AUDIT.md](./STAGE_02_DATASET_ACQUISITION_AND_AUDIT.md) | 01 + populated `.env` | Med | Completed on Modal Volume (local inventory docs refreshed in Stage 03) |
-| 03 | [STAGE_03_DATA_ANALYSIS_AND_PREPROCESSING.md](./STAGE_03_DATA_ANALYSIS_AND_PREPROCESSING.md) | 02 | Med–High | Completed |
-| 04 | [STAGE_04_BASELINE_MODEL.md](./STAGE_04_BASELINE_MODEL.md) | 03 | Med | Completed |
-| 05 | [STAGE_05_MODEL_DEVELOPMENT.md](./STAGE_05_MODEL_DEVELOPMENT.md) | 04 | High | Completed |
-| 06 | [STAGE_06_TRAINING_PIPELINE.md](./STAGE_06_TRAINING_PIPELINE.md) | 04–05 | Med–High | Completed |
-| 07 | [STAGE_07_MODEL_EVALUATION.md](./STAGE_07_MODEL_EVALUATION.md) | 06 | Med | Completed |
-| 08 | [STAGE_08_OPTIMIZATION_AND_EXPERIMENTS.md](./STAGE_08_OPTIMIZATION_AND_EXPERIMENTS.md) | 07 | Med | Completed |
-| 09 | [STAGE_09_FINAL_VALIDATION_AND_DOCUMENTATION.md](./STAGE_09_FINAL_VALIDATION_AND_DOCUMENTATION.md) | 07–08 | Low–Med | Completed |
-| 10 | [STAGE_10_MEDIAPIPE_TRAINING.md](./STAGE_10_MEDIAPIPE_TRAINING.md) | 09 | High | Revised · legacy 2D extract done, phone re-extract not started |
-| 11 | [STAGE_11_MEDIAPIPE_MOBILE_EXPORT.md](./STAGE_11_MEDIAPIPE_MOBILE_EXPORT.md) | 10 (revised) | Med | Planned |
+- Tasks feature pipeline with tests, plus development results on train subjects (Stage 10).
+- Rule-based counter and cue policy with reference checks (Stage 12).
+- Exported bundle, Android `core` and harness, parity and device results, calibration, the single locked test report and the capability registry (Stage 11).
+- Android demo app showing exercise, angle, reps and cues with status labels (Stage 13).
+- Redacted documentation for FYDP review.
 
-**Execution rule:** implement only the stage explicitly authorized. After each stage, update that stage doc + this master plan, then stop.
+---
 
-### Known gap (Stages 04–09 vs product intent)
+## 9. Stage map, execution order and stop points
 
-The product front-end is MediaPipe Tasks Pose Landmarker. Stages 04–09 froze `configs/final_v1.yaml` on lab GT2D joints (`final_v1` test MAE 7.135°; geometric GT2D 5.971°). A first Stage 10 pass filled Volume `artifacts/mediapipe/` (132 cam2 CSVs) with legacy `mp.solutions.pose`, complexity 0, and image pixels only. That cache is not the phone contract. Revised Stage 10 re-extracts exercises `01`–`16` with a pinned lite or full `.task` file, keeps world landmarks, and trains every package angle (`knee_angle`, `thigh_elevation_vs_vertical`, `upper_arm_elevation_vs_vertical`). A learned residual is promoted only when it beats geometric 3D by ≥ 0.5° calibration MAE on that full mix, without raising any target kind by more than 1.0°, at window ≤ 16 and hidden ≤ 32. Stage 11 freezes that full-catalog winner and exports TFLite or the geometric function.
+| Stage | Document | Depends on | Status |
+| --- | --- | --- | --- |
+| 01–09 | `STAGE_01` … `STAGE_09` | — | Completed (lab GT2D track) |
+| 10 | [STAGE_10_MEDIAPIPE_TRAINING.md](./STAGE_10_MEDIAPIPE_TRAINING.md) | 02–03 inventory, 04–09 tooling | Metadata audit done; implementation pending |
+| 12 | [STAGE_12_REP_COUNTER_AND_CUES.md](./STAGE_12_REP_COUNTER_AND_CUES.md) | 10 handoff | Planned |
+| 11 | [STAGE_11_MEDIAPIPE_MOBILE_EXPORT.md](./STAGE_11_MEDIAPIPE_MOBILE_EXPORT.md) | 10 handoff, 12 frozen policy | Planned |
+| 13 | [STAGE_13_DEMO_APP.md](./STAGE_13_DEMO_APP.md) | 11 `core`; final build needs `final_mp_v1` + registry | Planned (shell can start in P1) |
+
+**Execution order:** 10 → 12 → 11 → 13 (stage numbers do not follow execution order). Stage 13's shell runs in parallel from P1.
+
+| Phase | Work | Paid compute | Stop after |
+| --- | --- | --- | --- |
+| **P0** | Review and approve these plans; answer open questions | None | You approve plans |
+| **P1** | Local only: Tasks extraction code, schemas, guards and tests on synthetic fixtures; exact SDK pin and `.task` hash; local timing of Tasks on a few train-subject clips → Modal cost estimate; Android shell with stock landmarker, live Lite/Full/(Heavy) latency probe and tilt gate (developer's live camera, nothing stored); `.gitignore` | None | **STOP A:** approve Stage 10 Modal spend (≤ $25) using the cost estimate |
+| **P2** | Stage 10 on Modal: support table, tilt diagnostic, train-only extraction, out-of-fold development, Lite/Full choice, refit, handoff bundle | ≤ $25 | **STOP B:** approve handoff and start Stage 12 |
+| **P3** | Stage 12: counter and cue tuning and reference checks on train traces; freeze policy | ≤ $3 | **STOP C:** approve gates file, export and device work, and reading calibration subjects |
+| **P4** | Stage 11 §1–§6: export, Android `core` and harness, parity, device budget, calibration, `final_mp_v1` freeze; Stage 13 app integration on the frozen bundle | ≤ $5 of the $7 slice | **STOP D:** approve the single locked test |
+| **P5** | Stage 11 §8–§9: locked test, capability registry, report | Remainder of $7 | Results review |
+| **P6** | Stage 13 final build with registry; demo checklist | None | MVP complete |
+
+**Execution rule:**
+- Implement only the stage and phase explicitly authorized.
+- After each one, update that stage doc, this plan and the cost ledger, then stop.
+- Do not commit without approval.
 
 ---
 
@@ -222,28 +224,29 @@ The product front-end is MediaPipe Tasks Pose Landmarker. Stages 04–09 froze `
 
 | Risk | Impact | Mitigation |
 | --- | --- | --- |
-| Empty `.env` / missing Drive access | Cannot acquire package | User supplies URL locally; Stage 02 gated |
-| Drive confirmation / quota / auth walls | Download fails | Robust downloader; fallback Volume upload of local archive |
-| Incomplete annotations | Biased training | Inventory-driven inclusion rules; never silent drop without log |
-| Subject leakage | Inflated metrics | GroupKFold / GroupShuffleSplit by subject only |
-| Hardcoded legacy Dropbox URLs in `dl/pipeline` | Secret exposure if tracked | Do not commit those URLs; migrate to Secrets before promoting code |
-| No Git remote configured | Cannot push | User connects GitHub remote before push workflow |
-| Overfitting small N (27 subjects) | Weak generalization | Subject-held-out eval; simple baselines first; report confidence |
-| Accidental commit of media | Confidentiality breach | Strengthened `.gitignore`; pre-commit status/diff review |
-| GT2D freeze or legacy `solutions.pose` cache used on device | Domain shift / unusable MVP | Stage 10 trains on the pinned Tasks `.task` file and world landmarks; Stage 11 exports that contract only (`final_mp_v1`) |
+| MediaPipe world frame not camera-aligned, or lab views tilted | Elevation angles biased | Stage 10 §5.4 diagnostic; elevation-only abstention; stop and report if the assumption fails |
+| Low angle support for `10`, `14` and small test split | Unsupported cells | 3-subject floor; report as unsupported; those angles are diagnostic-only anyway |
+| `01/02`, `05/06` indistinguishable from landmarks | Low per-exercise recall | Angle routing needs only the 6-way route; report per-exercise status honestly |
+| Rep reference check shares the rule's own blind spots | Overstated counting quality | Label "reference-checked, not human-verified"; report reference plausibility |
+| "Typical" bands come from an undocumented population | Misleading cue | Aggregates only; neutral wording; user goal takes precedence |
+| Modal overspend | Budget breach | Slices, cost ledger, stop-and-ask |
+| Device misses 15 fps | Demo below budget | P1 early probe; Lite or float16 fallback tried once |
+| Test read repeated or tuned after | Invalid claims | Lock record in `validate_tasks.py`; gates frozen before calibration |
+| Confidential data leakage via repo or phone | Breach | `.gitignore` (`dl/`, `artifacts/`); test clips never leave Modal; temporary train-clip replays deleted and logged |
+| Legacy `solutions.pose` cache or GT2D freeze used on device | Domain shift | Fingerprint checks; production mode rejects other sources |
 
 ---
 
-## 11. Acceptance criteria (project-level)
+## 11. Acceptance criteria (MVP)
 
-- Dataset URL never appears in git history, tracked files, or logs.
-- Subject-aware splits enforced in all reported experiments.
-- Reproducible Modal training entrypoints with config + seed.
-- Baseline and at least one improved model with redacted metrics docs.
-- Selective-assessment evaluation (risk–coverage) reported.
-- Stage docs updated to match reality; Conventional Commits throughout.
-- No editor/agent attribution in repository contents.
-- Every commit is sole-authored by the repository owner; no `Co-authored-by` trailers for Cursor or any coding agent.
+- Dataset URL never appears in git history, tracked files or logs.
+- Subject-grouped splits in every experiment; calibration and test read only in Stage 11, test exactly once.
+- Pinned SDK and `.task` hash identical across training, export and app, with parity checks passing.
+- Each capability has a status (Validated, Unvalidated, Experimental) derived mechanically from preregistered gates. Disabled outputs are hidden in the app.
+- No on-screen or documented claim of "correct form"; banned-words test passes.
+- Device budget met on the reference device, or the demo is labeled below budget.
+- Total Modal spend ≤ $50, or explicitly approved otherwise.
+- Stage docs updated to match reality; Conventional Commits; no editor/agent attribution in repository contents.
 
 ---
 
@@ -259,10 +262,31 @@ All commits in this repository must be **yours alone**.
 
 ---
 
-## 12. Immediate next step
+## 12. Decisions log
 
-**Execute revised Stage 10** ([STAGE_10_MEDIAPIPE_TRAINING.md](./STAGE_10_MEDIAPIPE_TRAINING.md)): probe `pose_landmarker_lite` vs `pose_landmarker_full`, extract world-landmark features for exercises `01`–`16` and every angle target, score geometric 3D on that full set, and train a residual only if full-mix calibration MAE improves by ≥ 0.5° without hurting any target kind by more than 1.0°.
+| Date | Decision |
+| --- | --- |
+| 2026-12-13 | MVP scope. No clinician, annotation, new recordings or ethics process. No form verdict. |
+| 2026-12-13 | Test and calibration subjects treated as unused for the Tasks pipeline; prior exposure disclosed; test read once at the end. |
+| 2026-12-13 | Up direction U1: level phone plus accelerometer, abstain otherwise. |
+| 2026-12-13 | `10`–`12`, `14`–`16`: angle diagnostic only, no range-of-motion feedback. |
+| 2026-12-13 | Gates per exercise and per camera; worst cells reported; unsupported if < 3 subjects. |
+| 2026-12-13 | One recent mid-range Android reference device; "supported" = tested device. |
+| 2026-12-13 | Modal cap $50 total. |
+| 2026-12-13 | Minimal demo app added as Stage 13. `dl/` gitignored. |
 
-Do not train `temporal_mp_v1` on `artifacts/mediapipe/`. Do not treat GT2D `configs/final_v1.yaml` as the mobile model. After Stage 10, authorize Stage 11 to freeze `final_mp_v1` and export TFLite or the geometric angle function.
+## 13. Immediate next step
 
-Existing GT2D docs remain valid for the lab track: `documentation/evaluation_report_final.md`, `documentation/REPRODUCTION.md`, `documentation/LIMITATIONS.md`.
+**P0:** review Stages 10–13 and answer the open questions. After approval, P1 (local, no paid compute) starts with Stage 10 code and the Stage 13 shell. Existing GT2D docs remain valid for the lab track: `evaluation_report_final.md`, `REPRODUCTION.md`, `LIMITATIONS.md`.
+
+---
+
+## Appendix A — Future work (out of MVP scope)
+
+These are recorded so the MVP's limits are clear. None is planned.
+
+- **Rep annotation:** human rep events (start, turn, end, partials) and active/rest spans on the existing UCO sessions. About 2–3 min per session; test subjects annotated by someone outside development and sealed. This would let rep counting become Validated (human-verified).
+- **Clinician rubric:** per exercise, define rep definitions, the clinical angle convention, the goal format, faults observable from one camera, and feedback wording.
+- **Form data:** new consented phone recordings with correct and scripted-fault reps, wrong-side reps and non-exercise movement. New subjects get a preregistered disjoint split. Two clinician raters label each rep and fault, with agreement measured. This requires ethics approval.
+- **Form release:** per-fault detection gated on its own locked test. Only then could a correct/incorrect verdict or fault-specific coaching be considered.
+- **Also deferred:** open-set evaluation (rest, other movements); clinically relevant angles for `10`–`12` and `14`–`16`, which need additional reference markers; more devices and iOS.

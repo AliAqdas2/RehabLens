@@ -25,7 +25,8 @@ uco_phyrehab*/
 !ml/rehablens_ml/dataset/
 !ml/rehablens_ml/dataset/**
 
-# Local legacy DL dump (videos, exports, venvs, large JSON)
+# Local legacy DL dump (videos, exports, venvs, large JSON, legacy scripts)
+dl/
 dl/clips_mp4/
 dl/datasets/
 dl/exports/
@@ -82,6 +83,7 @@ dl/pipeline/__pycache__/
 *.safetensors
 *.onnx
 *.tflite
+*.task
 *.pb
 checkpoints/
 runs/
