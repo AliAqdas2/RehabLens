@@ -3,6 +3,7 @@
 **Status:**
 - Done: lab baseline (Stages 01–09), legacy MediaPipe diagnostic, package metadata audit.
 - Pending: MVP Stages 10–13 (Tasks features, recognition and angle; rep counter and cues; export and locked test; demo app).
+- **2026-12-13 priority change:** train the MVP models on Modal (train subjects only), following `ml/rehablens_ml/mvp/HANDOFF.md`. **Stage 11 (device parity, calibration fit, locked test) and Stage 13 (app) are deferred.**
 - Scope: **MVP, not a clinical release.**
 
 **Last updated:** 2026-12-13

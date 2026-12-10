@@ -1,6 +1,6 @@
 # Stage 11 — Export, device parity, calibration and the locked test (MVP release R1)
 
-**Status:** Planned, not started.
+**Status:** **Deferred (2026-12-13).** Device parity, calibration fit, the locked test and the app are on hold while the MVP models are trained on train subjects only (see [Stage 10](./STAGE_10_MEDIAPIPE_TRAINING.md) and `ml/rehablens_ml/mvp/HANDOFF.md`). The plan below is kept for later.
 **Depends on:** the [Stage 10](./STAGE_10_MEDIAPIPE_TRAINING.md) handoff bundle and the frozen [Stage 12](./STAGE_12_REP_COUNTER_AND_CUES.md) policy.
 **Authorization required:**
 - **STOP C** before calibration subjects are touched.

@@ -73,8 +73,12 @@ def p3d_targets(frames: np.ndarray, kind: str, up: np.ndarray) -> np.ndarray:
     return out
 
 
-def run_landmarker(video_path: Path, task_path: Path) -> dict[str, Any]:
-    """Run the frozen Tasks PoseLandmarker over one clip."""
+def run_landmarker(video_path: Path, task_path: Path, mode: str = "VIDEO") -> dict[str, Any]:
+    """Run the frozen Tasks PoseLandmarker over one clip.
+
+    mode="VIDEO" is the production contract. mode="IMAGE" (no tracking/smoothing) is a
+    diagnostic used only to measure MediaPipe's temporal latency; it is never a feature source.
+    """
     import cv2
     import mediapipe as mp
     from mediapipe.tasks import python as mp_python
@@ -96,7 +100,7 @@ def run_landmarker(video_path: Path, task_path: Path) -> dict[str, Any]:
                                  delegate=mp_python.BaseOptions.Delegate.CPU)
     opts = vision.PoseLandmarkerOptions(
         base_options=base,
-        running_mode=vision.RunningMode.VIDEO,
+        running_mode=vision.RunningMode.VIDEO if mode == "VIDEO" else vision.RunningMode.IMAGE,
         num_poses=LANDMARKER_OPTIONS["num_poses"],
         min_pose_detection_confidence=LANDMARKER_OPTIONS["min_pose_detection_confidence"],
         min_pose_presence_confidence=LANDMARKER_OPTIONS["min_pose_presence_confidence"],
@@ -117,7 +121,8 @@ def run_landmarker(video_path: Path, task_path: Path) -> dict[str, Any]:
                 ts_ms = last_ts + 1
             last_ts = ts_ms
             rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-            res = landmarker.detect_for_video(mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb), ts_ms)
+            img = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
+            res = landmarker.detect_for_video(img, ts_ms) if mode == "VIDEO" else landmarker.detect(img)
             if res.pose_world_landmarks and res.pose_landmarks:
                 wl, nl = res.pose_world_landmarks[0], res.pose_landmarks[0]
                 world.append([[p.x, p.y, p.z] for p in wl])

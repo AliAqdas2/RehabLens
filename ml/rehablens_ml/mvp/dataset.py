@@ -157,6 +157,28 @@ def concat_dataset(parts: list[tuple[dict[str, Any], dict[str, Any]]]) -> dict[s
     return out
 
 
+def best_lag(geom: np.ndarray, target: np.ndarray, max_lag: int = 15, min_overlap: int = 30) -> dict[str, Any]:
+    """Lag (frames) minimizing MAE when geom[i + lag] is compared with target[i].
+
+    Positive lag = MediaPipe trails OptiTrack. Returns MAE at lag 0 and at the best lag.
+    """
+    m = min(len(geom), len(target))
+    geom, target = geom[:m], target[:m]
+    curve = {}
+    for lag in range(-max_lag, max_lag + 1):
+        a = geom[max(0, lag): m + min(0, lag)]
+        b = target[max(0, -lag): m - max(0, lag)]
+        k = min(len(a), len(b))
+        d = np.abs(a[:k] - b[:k])
+        d = d[np.isfinite(d)]
+        if d.size >= min_overlap:
+            curve[lag] = float(d.mean())
+    if not curve:
+        return {"lag": None, "mae_lag0": None, "mae_best": None, "edge": None}
+    lag = min(curve, key=curve.get)
+    return {"lag": int(lag), "mae_lag0": curve.get(0), "mae_best": curve[lag], "edge": abs(lag) == max_lag}
+
+
 def load_dataset(path: Path) -> dict[str, np.ndarray]:
     with np.load(path, allow_pickle=False) as data:
         return {k: data[k] for k in data.files}

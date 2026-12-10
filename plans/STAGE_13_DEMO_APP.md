@@ -1,6 +1,6 @@
 # Stage 13 — Minimal Android demo app (MVP)
 
-**Status:** Planned, not started.
+**Status:** **Deferred (2026-12-13).** The app is out of scope for now; `mobile/README.md` documents the model bundle for a later app build.
 **Depends on:** [Stage 11](./STAGE_11_MEDIAPIPE_MOBILE_EXPORT.md) `mobile/android/core`. The final build needs the frozen `final_mp_v1` bundle and the capability registry.
 **Can start early:** a shell with the stock landmarker, the tilt gate and a geometry-only overlay can be built in P1, before any trained head exists (see [master plan §9](./MASTER_PLAN.md)).
 **Data and compute:** no dataset media, no Modal spend. Development uses only the developer's own live camera. Nothing is recorded or stored.

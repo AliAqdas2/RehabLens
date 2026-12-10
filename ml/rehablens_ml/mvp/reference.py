@@ -338,6 +338,7 @@ class CounterParams:
     refractory_s: float = 0.3
     max_gap_s: float = 1.0
     ema_alpha: float = 0.4
+    baseline_drift: float = 0.005  # per-step rest drift; must be slow vs a rep (0.005 at 15 Hz ~ 13 s)
 
 
 @dataclass
@@ -427,7 +428,8 @@ class RepCounter:
                 self.state, self.peak, self.t_peak, self.peak_band = "OUTBOUND", s, t, b
                 self.t_start = t
             elif abs(dev) < self.p.a_min:
-                self.baseline = 0.9 * self.baseline + 0.1 * s  # rest drift
+                k = self.p.baseline_drift  # slow rest drift; a fast drift chases the rep and never counts
+                self.baseline = (1 - k) * self.baseline + k * s
             return None
         d = self.direction
         if self.state == "OUTBOUND":
@@ -445,7 +447,7 @@ class RepCounter:
         excursion = (self.peak - self.baseline) * d
         if (s - self.baseline) * d <= self.p.r_ret * excursion:
             ev = self._emit(t, s, b, True)
-            self.state, self.baseline = "READY", s
+            self.state = "READY"  # keep the rest baseline; only the slow drift moves it
             return ev
         if (s - self.trough) * d >= self.p.h:
             ev = self._emit(self.t_trough, self.trough, self.trough_band, False)
