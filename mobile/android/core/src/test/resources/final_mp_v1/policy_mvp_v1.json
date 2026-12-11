@@ -1,0 +1,465 @@
+{
+  "contract": "mvp_tasks_v1",
+  "counter": {
+    "01": {
+      "circle": null,
+      "method": "angle",
+      "params": {
+        "a_min": 29.302293395996095,
+        "ema_alpha": 0.4,
+        "h": 14.651146697998048,
+        "max_gap_s": 1.0,
+        "min_rep_s": 0.8,
+        "r_ret": 0.35,
+        "refractory_s": 0.3
+      }
+    },
+    "02": {
+      "circle": null,
+      "method": "angle",
+      "params": {
+        "a_min": 28.226431427001955,
+        "ema_alpha": 0.4,
+        "h": 14.113215713500978,
+        "max_gap_s": 1.0,
+        "min_rep_s": 0.8,
+        "r_ret": 0.35,
+        "refractory_s": 0.3
+      }
+    },
+    "03": {
+      "circle": null,
+      "method": "angle",
+      "params": {
+        "a_min": 25.181523189544677,
+        "ema_alpha": 0.4,
+        "h": 12.590761594772339,
+        "max_gap_s": 1.0,
+        "min_rep_s": 0.8,
+        "r_ret": 0.35,
+        "refractory_s": 0.3
+      }
+    },
+    "04": {
+      "circle": null,
+      "method": "angle",
+      "params": {
+        "a_min": 41.63333953857422,
+        "ema_alpha": 0.4,
+        "h": 20.81666976928711,
+        "max_gap_s": 1.0,
+        "min_rep_s": 0.8,
+        "r_ret": 0.35,
+        "refractory_s": 0.3
+      }
+    },
+    "05": {
+      "circle": null,
+      "method": "angle",
+      "params": {
+        "a_min": 28.429800415039065,
+        "ema_alpha": 0.4,
+        "h": 14.214900207519532,
+        "max_gap_s": 1.0,
+        "min_rep_s": 0.8,
+        "r_ret": 0.35,
+        "refractory_s": 0.3
+      }
+    },
+    "06": {
+      "circle": null,
+      "method": "angle",
+      "params": {
+        "a_min": 26.91893142700195,
+        "ema_alpha": 0.4,
+        "h": 13.459465713500975,
+        "max_gap_s": 1.0,
+        "min_rep_s": 0.8,
+        "r_ret": 0.35,
+        "refractory_s": 0.3
+      }
+    },
+    "07": {
+      "circle": null,
+      "method": "angle",
+      "params": {
+        "a_min": 24.28133945465088,
+        "ema_alpha": 0.4,
+        "h": 12.14066972732544,
+        "max_gap_s": 1.0,
+        "min_rep_s": 0.8,
+        "r_ret": 0.35,
+        "refractory_s": 0.3
+      }
+    },
+    "08": {
+      "circle": null,
+      "method": "angle",
+      "params": {
+        "a_min": 40.008201065063474,
+        "ema_alpha": 0.4,
+        "h": 20.004100532531737,
+        "max_gap_s": 1.0,
+        "min_rep_s": 0.8,
+        "r_ret": 0.35,
+        "refractory_s": 0.3
+      }
+    },
+    "09": {
+      "circle": null,
+      "method": "angle",
+      "params": {
+        "a_min": 50.63661949157715,
+        "ema_alpha": 0.4,
+        "h": 25.318309745788575,
+        "max_gap_s": 1.0,
+        "min_rep_s": 0.8,
+        "r_ret": 0.35,
+        "refractory_s": 0.3
+      }
+    },
+    "10": {
+      "circle": null,
+      "method": "upper_arm_azimuth",
+      "params": {
+        "a_min": 42.435164523020205,
+        "ema_alpha": 0.4,
+        "h": 21.217582261510103,
+        "max_gap_s": 1.0,
+        "min_rep_s": 0.8,
+        "r_ret": 0.35,
+        "refractory_s": 0.3
+      }
+    },
+    "11": {
+      "circle": null,
+      "method": "forearm_azimuth",
+      "params": {
+        "a_min": 14.32284195842908,
+        "ema_alpha": 0.4,
+        "h": 7.16142097921454,
+        "max_gap_s": 1.0,
+        "min_rep_s": 0.8,
+        "r_ret": 0.35,
+        "refractory_s": 0.3
+      }
+    },
+    "12": {
+      "circle": {
+        "max_gap_s": 1.0,
+        "min_radius": 0.25,
+        "min_rep_s": 0.8
+      },
+      "method": "wrist_circle",
+      "params": null
+    },
+    "13": {
+      "circle": null,
+      "method": "angle",
+      "params": {
+        "a_min": 49.436233596801756,
+        "ema_alpha": 0.4,
+        "h": 24.718116798400878,
+        "max_gap_s": 1.0,
+        "min_rep_s": 0.8,
+        "r_ret": 0.35,
+        "refractory_s": 0.3
+      }
+    },
+    "14": {
+      "circle": null,
+      "method": "upper_arm_azimuth",
+      "params": {
+        "a_min": 42.66482177772719,
+        "ema_alpha": 0.4,
+        "h": 21.332410888863595,
+        "max_gap_s": 1.0,
+        "min_rep_s": 0.8,
+        "r_ret": 0.35,
+        "refractory_s": 0.3
+      }
+    },
+    "15": {
+      "circle": null,
+      "method": "forearm_azimuth",
+      "params": {
+        "a_min": 15.705197033484474,
+        "ema_alpha": 0.4,
+        "h": 7.852598516742237,
+        "max_gap_s": 1.0,
+        "min_rep_s": 0.8,
+        "r_ret": 0.35,
+        "refractory_s": 0.3
+      }
+    },
+    "16": {
+      "circle": {
+        "max_gap_s": 1.0,
+        "min_radius": 0.25,
+        "min_rep_s": 0.8
+      },
+      "method": "wrist_circle",
+      "params": null
+    }
+  },
+  "cue_cooldown_s": 10.0,
+  "decision": {
+    "dwell_steps": 15,
+    "p_min": 0.6
+  },
+  "experimental": {
+    "baseline_steps": 30,
+    "shrug_drop": 0.15,
+    "sustain_steps": 15,
+    "torso_lean_deg": 15.0
+  },
+  "incomplete_return_frac": 0.3,
+  "min_chain_visibility": 0.5,
+  "poor_tracking_window_steps": 15,
+  "status": {
+    "01": {
+      "angle_display": "shown",
+      "counter": "Experimental",
+      "counter_method": "angle",
+      "range_cues": "enabled"
+    },
+    "02": {
+      "angle_display": "shown",
+      "counter": "Experimental",
+      "counter_method": "angle",
+      "range_cues": "enabled"
+    },
+    "03": {
+      "angle_display": "shown",
+      "counter": "Experimental",
+      "counter_method": "angle",
+      "range_cues": "enabled"
+    },
+    "04": {
+      "angle_display": "shown",
+      "counter": "Experimental",
+      "counter_method": "angle",
+      "range_cues": "enabled"
+    },
+    "05": {
+      "angle_display": "shown",
+      "counter": "Experimental",
+      "counter_method": "angle",
+      "range_cues": "enabled"
+    },
+    "06": {
+      "angle_display": "shown",
+      "counter": "Experimental",
+      "counter_method": "angle",
+      "range_cues": "enabled"
+    },
+    "07": {
+      "angle_display": "shown",
+      "counter": "Experimental",
+      "counter_method": "angle",
+      "range_cues": "enabled"
+    },
+    "08": {
+      "angle_display": "shown",
+      "counter": "Experimental",
+      "counter_method": "angle",
+      "range_cues": "enabled"
+    },
+    "09": {
+      "angle_display": "shown",
+      "counter": "Experimental",
+      "counter_method": "angle",
+      "range_cues": "enabled"
+    },
+    "10": {
+      "angle_display": "diagnostic_only",
+      "counter": "Experimental",
+      "counter_method": "upper_arm_azimuth",
+      "range_cues": "disabled (diagnostic angle)"
+    },
+    "11": {
+      "angle_display": "diagnostic_only",
+      "counter": "Experimental",
+      "counter_method": "forearm_azimuth",
+      "range_cues": "disabled (diagnostic angle)"
+    },
+    "12": {
+      "angle_display": "diagnostic_only",
+      "counter": "Experimental",
+      "counter_method": "wrist_circle",
+      "range_cues": "disabled (diagnostic angle)"
+    },
+    "13": {
+      "angle_display": "shown",
+      "counter": "Experimental",
+      "counter_method": "angle",
+      "range_cues": "enabled"
+    },
+    "14": {
+      "angle_display": "diagnostic_only",
+      "counter": "Experimental",
+      "counter_method": "upper_arm_azimuth",
+      "range_cues": "disabled (diagnostic angle)"
+    },
+    "15": {
+      "angle_display": "diagnostic_only",
+      "counter": "Experimental",
+      "counter_method": "forearm_azimuth",
+      "range_cues": "disabled (diagnostic angle)"
+    },
+    "16": {
+      "angle_display": "diagnostic_only",
+      "counter": "Experimental",
+      "counter_method": "wrist_circle",
+      "range_cues": "disabled (diagnostic angle)"
+    }
+  },
+  "time_base_hz": 15.0,
+  "typical": {
+    "01": {
+      "duration_p5": 1.7333333333333334,
+      "duration_p50": 3.3999999999999986,
+      "duration_p95": 8.666666666666664,
+      "excursion_p10": 48.52043153701686,
+      "excursion_p50": 60.58610470591894,
+      "excursion_p90": 71.16031610716162,
+      "n_reference_reps": 61
+    },
+    "02": {
+      "duration_p5": 3.0,
+      "duration_p50": 4.866666666666667,
+      "duration_p95": 8.286666666666665,
+      "excursion_p10": 51.356348234357654,
+      "excursion_p50": 58.89144919163112,
+      "excursion_p90": 66.93415194578705,
+      "n_reference_reps": 60
+    },
+    "03": {
+      "duration_p5": 1.8199999999999996,
+      "duration_p50": 3.233333333333333,
+      "duration_p95": 6.513333333333334,
+      "excursion_p10": 41.42351787687338,
+      "excursion_p50": 58.179590025938325,
+      "excursion_p90": 72.58633774189418,
+      "n_reference_reps": 64
+    },
+    "04": {
+      "duration_p5": 2.48,
+      "duration_p50": 4.800000000000001,
+      "duration_p95": 7.90666666666667,
+      "excursion_p10": 63.57653254309926,
+      "excursion_p50": 96.6288306757432,
+      "excursion_p90": 103.73495605246431,
+      "n_reference_reps": 63
+    },
+    "05": {
+      "duration_p5": 1.2933333333333334,
+      "duration_p50": 2.9999999999999996,
+      "duration_p95": 5.946666666666666,
+      "excursion_p10": 39.06263805651255,
+      "excursion_p50": 61.45323839338651,
+      "excursion_p90": 65.50459538024812,
+      "n_reference_reps": 57
+    },
+    "06": {
+      "duration_p5": 2.9133333333333336,
+      "duration_p50": 4.133333333333333,
+      "duration_p95": 6.8199999999999985,
+      "excursion_p10": 52.19166995530963,
+      "excursion_p50": 59.23973368483906,
+      "excursion_p90": 65.90735907224148,
+      "n_reference_reps": 48
+    },
+    "07": {
+      "duration_p5": 1.8666666666666665,
+      "duration_p50": 3.200000000000003,
+      "duration_p95": 7.0266666666666655,
+      "excursion_p10": 46.12681829939625,
+      "excursion_p50": 59.145047463261236,
+      "excursion_p90": 74.68405943346613,
+      "n_reference_reps": 65
+    },
+    "08": {
+      "duration_p5": 2.8666666666666654,
+      "duration_p50": 5.066666666666666,
+      "duration_p95": 8.98,
+      "excursion_p10": 75.48782408441124,
+      "excursion_p50": 96.80567502312074,
+      "excursion_p90": 109.04986017439947,
+      "n_reference_reps": 63
+    },
+    "09": {
+      "duration_p5": 2.1999999999999993,
+      "duration_p50": 4.199999999999999,
+      "duration_p95": 14.013333333333325,
+      "excursion_p10": 93.69584166204571,
+      "excursion_p50": 117.94731336359982,
+      "excursion_p90": 132.79987621533311,
+      "n_reference_reps": 59
+    },
+    "10": {
+      "duration_p5": 2.133333333333333,
+      "duration_p50": 3.2333333333333347,
+      "duration_p95": 5.603333333333334,
+      "excursion_p10": 64.67303091978059,
+      "excursion_p50": 97.14521792123101,
+      "excursion_p90": 127.64928673139158,
+      "n_reference_reps": 40
+    },
+    "11": {
+      "duration_p5": 1.893333333333333,
+      "duration_p50": 2.7333333333333334,
+      "duration_p95": 5.3199999999999985,
+      "excursion_p10": 22.28669110803754,
+      "excursion_p50": 33.17508946061285,
+      "excursion_p90": 57.20381351918264,
+      "n_reference_reps": 53
+    },
+    "12": {
+      "duration_p5": 2.296666666666667,
+      "duration_p50": 2.9333333333333336,
+      "duration_p95": 3.626666666666666,
+      "excursion_p10": 360.0,
+      "excursion_p50": 360.0,
+      "excursion_p90": 360.0,
+      "n_reference_reps": 10
+    },
+    "13": {
+      "duration_p5": 2.61,
+      "duration_p50": 4.166666666666668,
+      "duration_p95": 11.66666666666666,
+      "excursion_p10": 101.30921581396451,
+      "excursion_p50": 118.72092455237416,
+      "excursion_p90": 129.5399144820968,
+      "n_reference_reps": 64
+    },
+    "14": {
+      "duration_p5": 1.8766666666666671,
+      "duration_p50": 2.7333333333333334,
+      "duration_p95": 5.389999999999998,
+      "excursion_p10": 70.56812999926136,
+      "excursion_p50": 96.98106021735785,
+      "excursion_p90": 110.51667610076659,
+      "n_reference_reps": 42
+    },
+    "15": {
+      "duration_p5": 1.5166666666666666,
+      "duration_p50": 2.233333333333334,
+      "duration_p95": 3.8833333333333337,
+      "excursion_p10": 24.81157992971793,
+      "excursion_p50": 35.06210519461428,
+      "excursion_p90": 55.35266116678539,
+      "n_reference_reps": 56
+    },
+    "16": {
+      "duration_p5": 0.9866666666666667,
+      "duration_p50": 1.4666666666666668,
+      "duration_p95": 3.373333333333334,
+      "excursion_p10": 360.0,
+      "excursion_p50": 360.0,
+      "excursion_p90": 360.0,
+      "n_reference_reps": 17
+    }
+  },
+  "units": "degrees in package convention for angle methods; unwrapped azimuth degrees for secondary methods"
+}

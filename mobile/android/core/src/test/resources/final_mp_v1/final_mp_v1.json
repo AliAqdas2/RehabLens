@@ -1,0 +1,157 @@
+{
+  "angle_path_recommended": "angle_tcn_w16",
+  "angle_run": "angle_tcn_w16_all_s0",
+  "angle_selection": {
+    "best_learned": "angle_tcn_w16",
+    "learned_beats_geometry": true,
+    "macro_mae_gain_vs_geometry": 3.1026,
+    "rule": "learned if macro MAE gain >= 0.5 deg, no exercise or camera > 1 deg worse, yield loss <= 2 pts",
+    "selected": "angle_tcn_w16",
+    "worst_camera_regression": -2.1819,
+    "worst_exercise_regression": -0.8576,
+    "yield_loss": 0.0
+  },
+  "catalog_hash": "7c2aa5bf1c1e116fb86a97adb4fbac9e21eaad9e89432cf8ca6d4f47be218d17",
+  "decision": {
+    "dwell_steps": 15,
+    "p_min": 0.6
+  },
+  "fingerprint": "63fefbfd6fbe",
+  "id": "final_mp_v1",
+  "parity_tflite_vs_reference": {
+    "max_abs_angle_diff_deg": 0.0010527534279844986,
+    "max_abs_prob_diff": 2.654155402681546e-06,
+    "ok": true,
+    "tolerance": {
+      "angle_deg": 0.01,
+      "prob": 0.0001
+    }
+  },
+  "recognizer_run": "rec_tcn_w64_all_s0",
+  "split_hash": "24501c55b244acb71e78ed49581df898c6cdd322daaceb032c7fe3ed60d24ec2",
+  "status": "MVP development artifact (train subjects only; no calibration, no locked test)",
+  "train_config": {
+    "angle": {
+      "angle_mlp_frame": {
+        "arch": {
+          "hidden": 64,
+          "n_hidden": 2,
+          "out_center": 90.0,
+          "out_scale": 10.0,
+          "residual": false,
+          "type": "angle_mlp",
+          "window": 1
+        },
+        "batch_size": 2048,
+        "epochs": 12,
+        "lr": 0.002,
+        "weight_decay": 0.0001
+      },
+      "angle_tcn_w16": {
+        "arch": {
+          "channels": 32,
+          "dilations": [
+            1,
+            2,
+            4,
+            8
+          ],
+          "out_scale": 10.0,
+          "residual": true,
+          "type": "angle_tcn",
+          "window": 16
+        },
+        "batch_size": 2048,
+        "epochs": 12,
+        "lr": 0.002,
+        "weight_decay": 0.0001
+      },
+      "angle_tcn_w8": {
+        "arch": {
+          "channels": 32,
+          "dilations": [
+            1,
+            2,
+            4
+          ],
+          "out_scale": 10.0,
+          "residual": true,
+          "type": "angle_tcn",
+          "window": 8
+        },
+        "batch_size": 2048,
+        "epochs": 12,
+        "lr": 0.002,
+        "weight_decay": 0.0001
+      }
+    },
+    "contract": "mvp_tasks_v1",
+    "cue_text": {
+      "below_goal": "Reached {value} ({lo}-{hi}). Your goal is {goal}.",
+      "below_typical": "Smaller range than typical in our reference recordings.",
+      "goal_reached": "Goal reached: {value} ({lo}-{hi}).",
+      "incomplete_return": "Didn't return fully to the start position.",
+      "poor_tracking": "Can't see you clearly. Move so your whole body is in view, or level the phone.",
+      "rep_counted": "Rep {n} counted.",
+      "tip_shoulder_shrug": "Tip (experimental): try to keep your shoulder relaxed and down.",
+      "tip_torso_lean": "Tip (experimental): try to keep your upper body still.",
+      "too_fast": "That rep was quicker than typical in our reference recordings.",
+      "wrong_exercise": "This looks like {detected}. Your plan says {assigned}.",
+      "wrong_side": "This looks like the other side. Your plan says {assigned}."
+    },
+    "data_scope": "train subjects only (16); calibration and test never read",
+    "decision": {
+      "dwell_steps": 15,
+      "p_min": 0.6
+    },
+    "experiment_id": "tasks_mvp_v1",
+    "feature_source": "mediapipe_tasks",
+    "folds": {
+      "grouping": "subject",
+      "n": 4,
+      "seed": 42
+    },
+    "recognition": {
+      "rec_tcn_w32": {
+        "arch": {
+          "channels": 64,
+          "dilations": [
+            1,
+            2,
+            4,
+            8
+          ],
+          "dropout": 0.1,
+          "type": "rec_tcn",
+          "window": 32
+        },
+        "batch_size": 512,
+        "epochs": 12,
+        "lr": 0.002,
+        "train_stride": 2,
+        "weight_decay": 0.0001
+      },
+      "rec_tcn_w64": {
+        "arch": {
+          "channels": 64,
+          "dilations": [
+            1,
+            2,
+            4,
+            8
+          ],
+          "dropout": 0.1,
+          "type": "rec_tcn",
+          "window": 64
+        },
+        "batch_size": 512,
+        "epochs": 12,
+        "lr": 0.002,
+        "train_stride": 2,
+        "weight_decay": 0.0001
+      }
+    },
+    "splits_path": "configs/splits/subjects_v1.json"
+  },
+  "variant": "full"
+}

@@ -2,11 +2,13 @@
 
 This README is for the app developer. It covers which model files there are, what goes in and comes out of them, and how to check that the phone matches Python. It doesn't cover the app itself, which hasn't been built yet. The phone checks, calibration and the locked test are deferred (Stage 11).
 
+**App plans:** native Android. See [PLAN.md](PLAN.md), [ARCHITECTURE.md](ARCHITECTURE.md) and [TESTING.md](TESTING.md).
+
 **Status:** MVP development artifact. It was trained on the 16 train subjects only and evaluated by subject-grouped cross-validation inside that set. It has not been calibrated or tested on held-out subjects, and it is not a clinical device. It never says whether form is "correct".
 
 ## 1. Where the files are
 
-The bundle is produced on Modal and downloaded to the gitignored folder `artifacts/final_mp_v1/`. It is not in git.
+The bundle is produced on Modal and is tracked in git at `artifacts/final_mp_v1/`. It is the only tracked folder under `artifacts/`; everything else there stays gitignored.
 
 | File | What it is |
 |---|---|

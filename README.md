@@ -40,7 +40,7 @@ RehabLens/
 └── web/               # Clinician dashboard (planned)
 ```
 
-Large datasets and model weights are excluded via `.gitignore`.  
+Large datasets and experiment weights are excluded via `.gitignore`. The frozen MVP model bundle `artifacts/final_mp_v1/` is the one tracked exception; see [`mobile/README.md`](mobile/README.md).  
 ML track docs: [`documentation/REPRODUCTION.md`](documentation/REPRODUCTION.md), [`documentation/LIMITATIONS.md`](documentation/LIMITATIONS.md), [`documentation/evaluation_report_final.md`](documentation/evaluation_report_final.md), [`plans/MASTER_PLAN.md`](plans/MASTER_PLAN.md).
 
 ## Tech stack

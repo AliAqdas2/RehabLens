@@ -82,7 +82,7 @@ uco_phyrehab_modal/
 | --- | --- |
 | Share URL only in local `.env` | `.gitignore` covers `.env` / `.env.*` |
 | No URL in code, docs, commits, CI | Code reads env / Modal Secret; logging redacts |
-| Archives, videos, annotations, landmarks, weights untracked | `.gitignore` (media, zips, `uco_phyrehab*`, `dl/`, `artifacts/`) |
+| Archives, videos, annotations, landmarks and experiment weights untracked. Exception, by owner decision (2026-12-14): the frozen MVP bundle `artifacts/final_mp_v1/` (final weights, TFLite, `.task`, policy and synthetic golden vectors; no participant media or landmarks) is tracked in the private repo | `.gitignore` (media, zips, `uco_phyrehab*`, `dl/`, `/artifacts/*` except `final_mp_v1/`) |
 | Dataset clips never on a phone except temporary train-subject parity replays (pending Q2); test clips never leave Modal | Stage 11 §4.2, §8 |
 
 ---
