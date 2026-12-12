@@ -64,19 +64,14 @@ class AnalysisPipeline(
             var ts = image.imageInfo.timestamp / 1_000_000L
             if (ts <= lastTs) ts = lastTs + 1
             lastTs = ts
-            val (sample, result) = pose.detect(bitmap, ts)
+            val detection = pose.detect(bitmap, ts)
             val nowMs = System.currentTimeMillis()
             if (nowMs - lastSampleMs >= (1000.0 / Contract.TIME_BASE_HZ).toLong()) {
                 lastSampleMs = nowMs
-                val snap = session.step(nowMs / 1000.0, sample)
+                val snap = session.step(nowMs / 1000.0, detection.sample)
                 _ui.value = snap
             }
-            val imageLm = result.landmarks().firstOrNull()
-            if (imageLm != null) {
-                lastLandmarks.value = imageLm.map { it.x() to it.y() }
-            } else {
-                lastLandmarks.value = emptyList()
-            }
+            lastLandmarks.value = detection.imagePoints
             frames++
             val elapsed = (System.nanoTime() - fpsWindowStart) / 1e9
             if (elapsed >= 1.0) {

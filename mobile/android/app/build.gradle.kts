@@ -130,5 +130,6 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:1.4.1")
     implementation("androidx.camera:camera-view:1.4.1")
     implementation("androidx.camera:camera-core:1.4.1")
-    implementation("com.google.accompanist:accompanist-permissions:0.36.0")
+    implementation("com.google.guava:guava:33.3.1-android")
+    implementation("androidx.concurrent:concurrent-futures:1.2.0")
 }

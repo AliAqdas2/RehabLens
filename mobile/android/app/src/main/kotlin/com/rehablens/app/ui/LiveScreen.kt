@@ -6,6 +6,7 @@ import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import com.google.common.util.concurrent.ListenableFuture
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -132,7 +133,7 @@ private fun StatusCard(snap: UiSnapshot?) {
     if (snap?.angleQ50 != null && snap.tiltWarning.not()) {
         val lo = snap.angleQ05!!.roundToInt()
         val hi = snap.angleQ95!!.roundToInt()
-        val mid = snap.angleQ50.roundToInt()
+        val mid = snap.angleQ50!!.roundToInt()
         Text("${snap.angleLabel} ${mid}° ($lo–$hi°)", color = Color(0xFF7DFFB3))
     }
     Text(
@@ -155,12 +156,13 @@ private fun CameraPreview(pipeline: AnalysisPipeline, frontCamera: Boolean) {
             }
         },
         update = { previewView ->
-            val providerFuture = ProcessCameraProvider.getInstance(context)
+            val providerFuture: ListenableFuture<ProcessCameraProvider> =
+                ProcessCameraProvider.getInstance(context)
             providerFuture.addListener(
                 {
                     val provider = providerFuture.get()
-                    val preview = Preview.Builder().build().also {
-                        it.surfaceProvider = previewView.surfaceProvider
+                    val previewUseCase = Preview.Builder().build().also { useCase ->
+                        useCase.surfaceProvider = previewView.surfaceProvider
                     }
                     val analysis = ImageAnalysis.Builder()
                         .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
@@ -169,7 +171,7 @@ private fun CameraPreview(pipeline: AnalysisPipeline, frontCamera: Boolean) {
                     analysis.setAnalyzer(pipeline.analysisExecutor, pipeline)
                     val selector = if (frontCamera) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
                     provider.unbindAll()
-                    provider.bindToLifecycle(owner, selector, preview, analysis)
+                    provider.bindToLifecycle(owner, selector, previewUseCase, analysis)
                     previewView.scaleX = if (frontCamera) -1f else 1f
                 },
                 ContextCompat.getMainExecutor(context),

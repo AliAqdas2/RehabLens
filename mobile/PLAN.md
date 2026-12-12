@@ -1,6 +1,6 @@
 # RehabLens Android MVP — plan
 
-**Status:** Planned, not started. No app code exists yet.
+**Status:** In progress. Android project lives in `mobile/android/`. M0–M4 code is in; M5 device measurements are not.
 **Stack:** Native Android: Kotlin, CameraX, MediaPipe Tasks Vision, LiteRT (TFLite) and Jetpack Compose.
 **Inputs:** the model bundle `artifacts/final_mp_v1/`, described in [README.md](README.md).
 **Related docs:**
@@ -64,7 +64,7 @@ Each phase ends with a check that must pass before the next phase starts.
 
 | Phase | Work | Done when |
 |---|---|---|
-| **M0 Project setup** | Gradle project with modules `:core`, `:ml`, `:app`. Pin MediaPipe Tasks Vision `0.10.18` and the LiteRT version. Add a script that copies the bundle from `artifacts/final_mp_v1/` into app assets and checks `SHA256SUMS`. The copied assets are generated and stay gitignored; the source bundle is tracked in git. | Debug build installs. The build fails if any bundle hash is wrong. |
+| **M0 Project setup** | Gradle project with modules `:core`, `:ml`, `:app`. Pin MediaPipe Tasks Vision `0.10.18` and the LiteRT version. Add a script that copies the bundle from `artifacts/final_mp_v1/` into app assets and checks `SHA256SUMS`. The copied assets are generated and stay gitignored; the source bundle is tracked in git. | **Done.** `:app:assembleDebug` succeeds; hash mismatch fails `syncFinalMpBundle`. |
 | **M1 Core logic (no camera)** | Port `reference_inference.py` to pure Kotlin in `:core`: features, the stable decider, the route lookup, the rep counter, the circle counter, cues and the angle display conversion. | JVM unit tests pass against `golden_v1.json` ([TESTING.md](TESTING.md) §2). |
 | **M2 Camera + pose** | CameraX preview and analysis, PoseLandmarker in VIDEO mode, skeleton overlay, accelerometer tilt gate, and fps/latency in the debug overlay. | The skeleton tracks the developer live. Sustained pose rate is at least 15 Hz on the phone. Tilt warning works. |
 | **M3 Models on device** | LiteRT runs both models. Ring buffers at 15 Hz, recognition plus the stable decision, and angle routing. Add a debug "run golden" button that feeds the golden windows through the phone's LiteRT. | On-device golden check passes. Exercise and angle appear live. |
