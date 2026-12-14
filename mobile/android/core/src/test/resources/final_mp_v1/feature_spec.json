@@ -79,7 +79,7 @@
   "landmarker": {
     "bytes": 9398198,
     "file": "pose_landmarker_full.task",
-    "mediapipe_version": "0.10.18",
+    "mediapipe_version": "0.10.32",
     "options": {
       "delegate": "CPU",
       "input": "decoded RGB (BGR->RGB), upright, unmirrored, no resize",

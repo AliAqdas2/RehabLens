@@ -73,7 +73,7 @@ Run every command from `ml/`, using `.venv/bin/modal run modal/mvp_tasks.py::<st
    - no exceptions.
 
    Fix any bug here before touching real data. If TFLite conversion fails, simplify the ops in `export_tflite.py`. TFLite export is **required**. Record what you changed.
-2. **`::fetch_models`.** Downloads the Lite and Full `.task` files from pinned URLs and records their SHA-256 and the MediaPipe version (`mediapipe==0.10.18`). Heavy is excluded.
+2. **`::fetch_models`.** Downloads the Lite and Full `.task` files from pinned URLs and records their SHA-256 and the MediaPipe version (`mediapipe==0.10.32`). Heavy is excluded.
 3. **`::preflight`.**
    - Check `completeness_mismatches` is empty and `missing_videos` is empty.
    - Check `support.insufficient` is empty. If any cell has fewer than 3 subjects, **stop and report**.
@@ -131,4 +131,4 @@ Run every command from `ml/`, using `.venv/bin/modal run modal/mvp_tasks.py::<st
 - **Small code smells, harmless:**
   - `probe()` has an unused `cache = None`;
   - `recognition_metrics` returns a tuple despite its type hint.
-- **`mediapipe==0.10.18` is pinned for Python.** The Android `tasks-vision` version must match; verify that version exists and document it in `mobile/README.md`.
+- **`mediapipe==0.10.32` is pinned for Python and Android (`tasks-vision:0.10.32`).** It replaced 0.10.18 because the 0.10.18 Android library is not 16 KB-aligned and crashes on 16 KB page devices. Changing the version means a full re-extraction and retrain (the fingerprint gives a new cache folder).

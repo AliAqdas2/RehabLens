@@ -19,6 +19,10 @@ class OnDeviceModels(context: Context) : ModelRunner, AutoCloseable {
     private val qOut = Array(1) { FloatArray(3) }
     private val recOutMap: Map<Int, Any> = mapRecOutputs()
 
+    init {
+        checkShapes()
+    }
+
     override fun run(recWindow: FloatArray, angWindow: FloatArray, routeActive: Boolean): ModelOutputs {
         copy(recWindow, recIn[0], Contract.REC_WINDOW, Contract.F_REC)
         rec.runForMultipleInputsOutputs(arrayOf(recIn), recOutMap)
@@ -41,22 +45,39 @@ class OnDeviceModels(context: Context) : ModelRunner, AutoCloseable {
         ang.close()
     }
 
+    /**
+     * Map recognizer outputs by their size, not by name or order. The exported tensors are named
+     * "PartitionedCall:N" and their order is not guaranteed, but the sizes are unique:
+     * 16 = class_probs, 2 = side_probs, 3 = posture_probs.
+     */
     private fun mapRecOutputs(): Map<Int, Any> {
+        require(rec.outputTensorCount == 3) { "recognizer.tflite: expected 3 outputs, got ${rec.outputTensorCount}" }
         val map = mutableMapOf<Int, Any>()
         for (i in 0 until rec.outputTensorCount) {
-            val name = rec.getOutputTensor(i).name().lowercase()
-            map[i] = when {
-                "side" in name -> sideOut
-                "post" in name -> postureOut
-                else -> classOut
+            val shape = rec.getOutputTensor(i).shape()
+            map[i] = when (shape.last()) {
+                16 -> classOut
+                2 -> sideOut
+                3 -> postureOut
+                else -> error("recognizer.tflite: unexpected output shape ${shape.contentToString()}")
             }
         }
-        if (map.size < 3) {
-            map[0] = classOut
-            map[1] = sideOut
-            map[2] = postureOut
-        }
+        require(map.values.toSet().size == 3) { "recognizer.tflite: output sizes are not 16/2/3" }
         return map
+    }
+
+    private fun checkShapes() {
+        val recIn = rec.getInputTensor(0).shape()
+        require(recIn.contentEquals(intArrayOf(1, Contract.REC_WINDOW, Contract.F_REC))) {
+            "recognizer.tflite: input shape ${recIn.contentToString()} != [1, ${Contract.REC_WINDOW}, ${Contract.F_REC}]"
+        }
+        val angIn = ang.getInputTensor(0).shape()
+        require(angIn.contentEquals(intArrayOf(1, Contract.ANG_WINDOW, Contract.F_ANG))) {
+            "angle.tflite: input shape ${angIn.contentToString()} != [1, ${Contract.ANG_WINDOW}, ${Contract.F_ANG}]"
+        }
+        require(ang.outputTensorCount == 1 && ang.getOutputTensor(0).shape().last() == 3) {
+            "angle.tflite: expected one [1, 3] quantile output"
+        }
     }
 
     private fun copy(src: FloatArray, dest: Array<FloatArray>, t: Int, f: Int) {

@@ -20,6 +20,8 @@ android {
 
 dependencies {
     implementation(project(":core"))
-    implementation("com.google.mediapipe:tasks-vision:0.10.18")
-    implementation("com.google.ai.edge.litert:litert:1.0.1")
+    // 0.10.32 / LiteRT 1.4.0: 16 KB-aligned native libraries (Android 15+ 16 KB page devices).
+    // MediaPipe must match the version the bundle was trained with (feature_spec.json).
+    implementation("com.google.mediapipe:tasks-vision:0.10.32")
+    implementation("com.google.ai.edge.litert:litert:1.4.0")
 }

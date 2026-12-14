@@ -64,7 +64,7 @@ Each phase ends with a check that must pass before the next phase starts.
 
 | Phase | Work | Done when |
 |---|---|---|
-| **M0 Project setup** | Gradle project with modules `:core`, `:ml`, `:app`. Pin MediaPipe Tasks Vision `0.10.18` and the LiteRT version. Add a script that copies the bundle from `artifacts/final_mp_v1/` into app assets and checks `SHA256SUMS`. The copied assets are generated and stay gitignored; the source bundle is tracked in git. | **Done.** `:app:assembleDebug` succeeds; hash mismatch fails `syncFinalMpBundle`. |
+| **M0 Project setup** | Gradle project with modules `:core`, `:ml`, `:app`. Pin MediaPipe Tasks Vision `0.10.32` and LiteRT `1.4.0` (both ship 16 KB-aligned native libraries; 0.10.18 crashed on 16 KB page devices). Add a script that copies the bundle from `artifacts/final_mp_v1/` into app assets and checks `SHA256SUMS`. The copied assets are generated and stay gitignored; the source bundle is tracked in git. | **Done.** `:app:assembleDebug` succeeds; hash mismatch fails `syncFinalMpBundle`. |
 | **M1 Core logic (no camera)** | Port `reference_inference.py` to pure Kotlin in `:core`: features, the stable decider, the route lookup, the rep counter, the circle counter, cues and the angle display conversion. | JVM unit tests pass against `golden_v1.json` ([TESTING.md](TESTING.md) §2). |
 | **M2 Camera + pose** | CameraX preview and analysis, PoseLandmarker in VIDEO mode, skeleton overlay, accelerometer tilt gate, and fps/latency in the debug overlay. | The skeleton tracks the developer live. Sustained pose rate is at least 15 Hz on the phone. Tilt warning works. |
 | **M3 Models on device** | LiteRT runs both models. Ring buffers at 15 Hz, recognition plus the stable decision, and angle routing. Add a debug "run golden" button that feeds the golden windows through the phone's LiteRT. | On-device golden check passes. Exercise and angle appear live. |
@@ -104,11 +104,9 @@ M0–M1 need no phone. M2 onward needs the test phone.
 
 ## 7. Open decisions (for the project owner)
 
-1. **OptiTrack use (pending).** Should the counter thresholds and "typical range" bands be re-derived from MediaPipe only (option A), or should OptiTrack be removed entirely (option B)?
-   - The app reads all of these from `policy_mvp_v1.json` and the angle model file, so either answer means a new bundle, not new app code.
-   - Option B would also replace the learned angle model with plain geometry.
-2. **Tilt threshold.** How far from level before angles are hidden. Suggested 10°, then tuned in M5.
-3. **Camera and orientation.** Rear or front camera by default, and portrait or landscape. The dataset used fixed tripod cameras, so a propped-up phone in landscape is the closest match.
+1. **OptiTrack use: decided, option A (2026-12-14).** OptiTrack is used only as training labels for the angle model. Counter thresholds and "typical range" bands come from MediaPipe signals of train subjects, and the counter is checked against the documented 4-rep protocol. The app reads all of this from `policy_mvp_v1.json`, so no app code depends on it.
+2. **Tilt threshold: decided, 30° (2026-12-14).** Angles hide when the phone leans more than 30° from upright portrait. Knee angles are not affected by tilt, but elevation angles (thigh, upper arm) can be off by up to the tilt angle, because the models assume "up" is the phone's vertical. A gravity-based correction is a possible later improvement.
+3. **Orientation: decided, portrait (2026-12-14).** Rear camera by default, with front-camera switching in the app. Preview and analysis both use 4:3, and the preview box matches the analysis frame, so the skeleton lines up with the video.
 4. **Minimum Android version.** Suggest Android 8.0 (API 26) or newer.
 5. **Spoken cues.** On or off by default.
 6. **Test phone model.** Which exact phone counts as "the tested device".

@@ -8,10 +8,16 @@ import kotlin.math.acos
 import kotlin.math.min
 import kotlin.math.sqrt
 
-/** Degrees from level-upright using the gravity vector vs the device Y axis. */
+/** Max tilt from upright portrait before angles are hidden (owner decision, 2026-12-14). */
+const val TILT_LIMIT_DEG: Double = 30.0
+
+/**
+ * Degrees from upright portrait: angle between gravity and the device Y axis (long edge).
+ * 0 = phone standing upright, screen vertical; any lean (forward, back or sideways) increases it.
+ */
 class TiltMonitor(
     private val sensorManager: SensorManager,
-    private val thresholdDeg: Double = 10.0,
+    private val thresholdDeg: Double = TILT_LIMIT_DEG,
     private val onUpdate: (deg: Double, over: Boolean) -> Unit,
 ) : SensorEventListener {
     private val gravity = sensorManager.getDefaultSensor(Sensor.TYPE_GRAVITY)
@@ -32,7 +38,8 @@ class TiltMonitor(
         val n = sqrt(x * x + y * y + z * z)
         if (n < 1e-6) return
         val aligned = (y / n).coerceIn(-1.0, 1.0)
-        val deg = Math.toDegrees(acos(min(1.0, kotlin.math.abs(aligned))))
+        // Upright portrait: gravity reads +Y. Upside down counts as fully tilted.
+        val deg = Math.toDegrees(acos(min(1.0, aligned)))
         onUpdate(deg, deg > thresholdDeg)
     }
 

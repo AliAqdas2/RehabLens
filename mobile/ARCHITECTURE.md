@@ -67,7 +67,7 @@ All analysis runs on one background thread in this order, so the result is the s
 ## 4. Sensors and the "up" direction
 
 - **Up vector:** `(0, -1, 0)` in MediaPipe world coordinates, taken as given, decision U1.
-- **Tilt check:** the accelerometer, via the gravity sensor, measures how far the phone is from level and upright in its current orientation. Over the threshold (PLAN §7, suggested 10°):
+- **Tilt check:** the accelerometer, via the gravity sensor, measures how far the phone is from level and upright in its current orientation. Over the threshold (30°, PLAN §7), measured from upright portrait:
   - hide angles and elevation-based outputs;
   - show "Please level your phone";
   - pause range cues.

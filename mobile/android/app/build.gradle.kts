@@ -81,6 +81,10 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
+        ndk {
+            // 64-bit only: arm64 phones and x86_64 emulators. All native libs here are 16 KB-aligned.
+            abiFilters += listOf("arm64-v8a", "x86_64")
+        }
     }
     buildTypes {
         release {
@@ -107,6 +111,8 @@ android {
     }
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        // Keep .so files uncompressed so AGP page-aligns them (16 KB) and Android loads them in place.
+        jniLibs.useLegacyPackaging = false
     }
 }
 

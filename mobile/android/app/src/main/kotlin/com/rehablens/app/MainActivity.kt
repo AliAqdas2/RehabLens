@@ -119,10 +119,10 @@ private fun InfoDialog(onClose: () -> Unit) {
         text = {
             Column {
                 Text("Validated: not yet. This MVP is a development demo.")
-                Text("Unvalidated: reference-checked against OptiTrack traces, not human counts.")
-                Text("Experimental: failed that reference check. All counters are Experimental.")
+                Text("Unvalidated, protocol-checked: counts matched the documented 4-rep protocol on train subjects; not human-verified.")
+                Text("Experimental: did not pass that check. Each exercise shows its own label.")
                 Text("Tested phone: not yet recorded (M5).")
-                Text("Keep the phone level. Angles hide when it is tilted.")
+                Text("Stand the phone upright in portrait. Angles hide when it leans more than 30°.")
                 Text(stringResource(R.string.not_medical))
             }
         },

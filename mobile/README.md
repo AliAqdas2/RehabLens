@@ -28,7 +28,8 @@ The bundle is produced on Modal and is tracked in git at `artifacts/final_mp_v1/
 
 ## 2. MediaPipe (pinned, must match exactly)
 
-- SDK `mediapipe==0.10.18`, Tasks `PoseLandmarker`, model `pose_landmarker_full.task` (float16, v1).
+- SDK `mediapipe==0.10.32` (Python) and `com.google.mediapipe:tasks-vision:0.10.32` (Android), Tasks `PoseLandmarker`, model `pose_landmarker_full.task` (float16, v1). The bundle was retrained on 0.10.32 landmarks. 0.10.32 is the first release that is on both PyPI and Maven and ships 16 KB-aligned Android libraries; 0.10.18 crashes on Android 15+ devices that use 16 KB memory pages.
+- LiteRT `com.google.ai.edge.litert:litert:1.4.0` (16 KB-aligned on all ABIs).
 - Model SHA-256: `5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1` (9,398,198 bytes).
   Source: `https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task`
 - Options:
@@ -98,9 +99,9 @@ Output: `quantiles [1,3]`, the q05, q50 and q95 of the angle in absolute degrees
 - **Rep counter:** rule-based, not trained, with per-exercise parameters in `policy_mvp_v1.json`.
   - For `01–09` and `13`, it runs on the q50 angle.
   - For `10–12` and `14–16`, it uses arm azimuth or wrist-circle signals.
-  - Capability labels per exercise are in the policy file. "Unvalidated, reference-checked" means the counter was checked against the same counter run on OptiTrack traces, not against human counts. "Experimental" means it failed that check.
+  - Capability labels per exercise are in the policy file. "Unvalidated, protocol-checked" means at least 70% of train clips counted exactly 4 reps, the number in the documented recording protocol. The protocol is an instruction, not a per-clip label, and no human counted the reps. "Experimental" means it failed that check. Counter thresholds and typical ranges come from MediaPipe signals only; OptiTrack is used only as training labels for the angle model.
 - **Cues** are measurement tips only:
-  - range below typical (in the reference recordings) or below a user-set goal;
+  - range below typical (in the MediaPipe recordings of train subjects) or below a user-set goal;
   - incomplete return;
   - rep too fast;
   - poor tracking;
@@ -172,9 +173,15 @@ The golden sequence is synthetic, so it contains no participant data.
 
 ## 8. Known limitations (dev metrics, train-subject cross-validation)
 
-- **Recognition:** about 89% clip accuracy over 16 exercises, and about 90% correct side and posture route. Per-class and per-camera numbers are in `final_mp_v1.json` and `documentation/mediapipe_results_v1.md`.
+All numbers are out-of-fold on train subjects only. The full table is in `documentation/mediapipe_results_v1.md` §B.
+
+- **Recognition:** about 89% clip accuracy over 16 exercises, and about 90% correct side and posture route. It takes about 5 s to settle.
 - **Angle:** the learned model has about 7.3° mean absolute error against OptiTrack, compared with about 10.4° for plain geometry.
   - Its q05–q95 interval covers the truth about 80% of the time, not the nominal 90%: it is too narrow.
   - It has not been recalibrated, because calibration subjects are off-limits until Stage 11.
+- **Rep counter:** Experimental for every exercise.
+  - On the raw angle trace it counts the protocol's 4 reps in 68% of clips.
+  - Gated by recognition, as deployed, that drops to 5.5% (mean 2.2 reps), most likely because reps before recognition settles are missed.
+- **Cues:** only descriptive firing rates exist, with no independent reference. "Too fast" fires about 1.6 times per minute.
 - **Timing:** MediaPipe angles trail OptiTrack by about 0.2 s, which is most likely VIDEO-mode smoothing. Labels were not shifted.
 - **Untested conditions:** tested only on the dataset's 5 fixed camera views and 25 fps videos. Phone latency, the tilt threshold and real-world lighting are untested.

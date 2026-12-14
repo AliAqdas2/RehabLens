@@ -3,7 +3,12 @@
     <string name="app_name">RehabLens</string>
     <string name="detecting">Detecting…</string>
     <string name="not_sure">Not sure</string>
-    <string name="level_phone">Please level your phone</string>
+    <string name="level_phone">Stand your phone upright</string>
+    <string name="level_ok">Phone upright</string>
+    <string name="angle_hidden_tilt">Angle hidden while the phone is tilted</string>
+    <string name="flip_camera">Flip camera</string>
+    <string name="info">Info</string>
+    <string name="step_back">Step back so your whole body is in view</string>
     <string name="reps_label">Reps</string>
     <string name="experimental">Experimental</string>
     <string name="camera_permission">Camera access is required for live pose tracking. Nothing is recorded.</string>

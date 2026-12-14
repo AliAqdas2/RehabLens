@@ -27,6 +27,8 @@ class AnalysisPipeline(
     val ui: StateFlow<UiSnapshot?> get() = _ui
     private val _ui = MutableStateFlow<UiSnapshot?>(null)
     val lastLandmarks = MutableStateFlow<List<Pair<Float, Float>>>(emptyList())
+    /** Upright analysis frame size (width, height); the preview box uses the same aspect ratio. */
+    val frameSize = MutableStateFlow(3 to 4)
 
     private val executor: ExecutorService = Executors.newSingleThreadExecutor { r ->
         Thread(r, "rehablens-analysis").apply { priority = Thread.NORM_PRIORITY }
@@ -61,6 +63,7 @@ class AnalysisPipeline(
         val t0 = System.nanoTime()
         try {
             val bitmap = image.toUprightBitmap()
+            if (frameSize.value != bitmap.width to bitmap.height) frameSize.value = bitmap.width to bitmap.height
             var ts = image.imageInfo.timestamp / 1_000_000L
             if (ts <= lastTs) ts = lastTs + 1
             lastTs = ts

@@ -4,11 +4,11 @@
   "angle_selection": {
     "best_learned": "angle_tcn_w16",
     "learned_beats_geometry": true,
-    "macro_mae_gain_vs_geometry": 3.1026,
+    "macro_mae_gain_vs_geometry": 3.1202,
     "rule": "learned if macro MAE gain >= 0.5 deg, no exercise or camera > 1 deg worse, yield loss <= 2 pts",
     "selected": "angle_tcn_w16",
-    "worst_camera_regression": -2.1819,
-    "worst_exercise_regression": -0.8576,
+    "worst_camera_regression": -2.16,
+    "worst_exercise_regression": -0.7099,
     "yield_loss": 0.0
   },
   "catalog_hash": "7c2aa5bf1c1e116fb86a97adb4fbac9e21eaad9e89432cf8ca6d4f47be218d17",
@@ -16,11 +16,11 @@
     "dwell_steps": 15,
     "p_min": 0.6
   },
-  "fingerprint": "63fefbfd6fbe",
+  "fingerprint": "9bf9b497dd54",
   "id": "final_mp_v1",
   "parity_tflite_vs_reference": {
-    "max_abs_angle_diff_deg": 0.0010527534279844986,
-    "max_abs_prob_diff": 2.654155402681546e-06,
+    "max_abs_angle_diff_deg": 0.0009459584987325798,
+    "max_abs_prob_diff": 1.9078332874344905e-06,
     "ok": true,
     "tolerance": {
       "angle_deg": 0.01,

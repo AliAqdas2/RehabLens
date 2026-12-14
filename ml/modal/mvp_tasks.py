@@ -57,7 +57,9 @@ def _with_configs(image: modal.Image) -> modal.Image:
 mp_image = _with_configs(
     modal.Image.debian_slim(python_version="3.11")
     .apt_install("libgl1", "libglib2.0-0", "libsm6", "libxext6", "ffmpeg")
-    .pip_install("numpy==1.26.4", "opencv-python-headless==4.10.0.84", "mediapipe==0.10.18", "pyyaml==6.0.2")
+    # 0.10.32: first release with 16 KB-aligned Android libraries that is also on PyPI (phone must match).
+    # mediapipe depends on opencv-contrib-python; pin it (numpy 1.x compatible) and add no second cv2 package.
+    .pip_install("numpy==1.26.4", "opencv-contrib-python==4.10.0.84", "mediapipe==0.10.32", "pyyaml==6.0.2")
 )
 train_image = _with_configs(
     modal.Image.debian_slim(python_version="3.11").pip_install("numpy==1.26.4", "torch==2.4.1", "pyyaml==6.0.2")
@@ -548,27 +550,18 @@ def policy_remote(variant: str, tag: str) -> dict[str, Any]:
     z = np.load(cache / "reports" / f"oof_selected_{tag}.npz")
     q = z["q_selected"]
     dec = {k: z[k] for k in ("step_cls", "step_route", "clip_cls", "clip_route", "true_cls")}
-    main = P.reference_check(ds, cat, pf["folds"], q, dec, P.A_MIN_FRACTION, with_cues=True)
+    # Option A: thresholds, typical bands and checks use MediaPipe signals only (no OptiTrack).
+    main = P.protocol_check(ds, cat, pf["folds"], q, dec, P.A_MIN_FRACTION, with_cues=True)
     counts_pipe = P.summarize_counts(main["rows"], "pipeline")
     counts_true = P.summarize_counts(main["rows"], "true_route")
     sens = {}
     for f in P.SENSITIVITY_FRACTIONS:
-        r = P.reference_check(ds, cat, pf["folds"], q, dec, f, with_cues=False)
+        r = P.protocol_check(ds, cat, pf["folds"], q, dec, f, with_cues=False)
         s = P.summarize_counts(r["rows"], "pipeline")
         sens[str(f)] = {"overall": s["overall"], "status": s["status"]}
     # final policy from all 16 train subjects
     params = P.counter_params(ds, cat, pf["train_subjects"], P.A_MIN_FRACTION)
-    ref_all: dict[str, list] = {e: [] for e in R.EXERCISES}
-    seen = set()
-    for c in range(len(ds["clip_subject"])):
-        s, e = str(ds["clip_subject"][c]), str(ds["clip_exercise"][c])
-        if (s, e) in seen:
-            continue
-        seen.add((s, e))
-        vals, rad = P.reference_signal(ds, c, e)
-        if params[e]["method"] == "wrist_circle" or params[e]["params"]:
-            ref_all[e].extend(P.run_counter(params[e]["method"], params[e]["params"], vals, rad))
-    bands = P.typical_bands(ref_all)
+    bands = P.typical_bands(P.mediapipe_reps(ds, cat, pf["train_subjects"], params))
     status = {}
     for e in R.EXERCISES:
         status[e] = {"angle_display": "shown" if e in R.ANGLE_SHOWN else "diagnostic_only",
@@ -581,24 +574,26 @@ def policy_remote(variant: str, tag: str) -> dict[str, Any]:
                         if params[e]["method"] == "wrist_circle" else None} for e in R.EXERCISES},
         "typical": bands, **P.POLICY_DEFAULTS, "status": status,
         "units": "degrees in package convention for angle methods; unwrapped azimuth degrees for secondary methods",
+        "sources": "counter thresholds and typical bands from MediaPipe signals of train subjects; no OptiTrack",
     }
     report = {
-        "counter_pipeline": counts_pipe, "counter_true_route": counts_true,
-        "a_min_sensitivity": sens, "reference_count_plausibility": P.reference_count_plausibility(main["rows"]),
+        "counter_pipeline": counts_pipe, "counter_true_route": counts_true, "a_min_sensitivity": sens,
         "cues": P.summarize_cues(main["cue_rows"]),
         "poor_tracking": P.poor_tracking_check(ds, cat, q, main["poor_flags"]),
         "wrong_side_or_exercise": P.simulated_assignment_check(dec, ds),
         "experimental_tips": P.experimental_tips(ds, cat),
-        "params_note": f"a_min = {P.A_MIN_FRACTION} x median reference session range (fold-train subjects); h = a_min/2",
+        "params_note": (f"a_min = {P.A_MIN_FRACTION} x median MediaPipe clip range (fold-train subjects); h = a_min/2; "
+                        f"checked against the documented {P.PROTOCOL_REPS}-rep protocol (not a per-clip label)"),
     }
     out = cache / "policy"
     out.mkdir(parents=True, exist_ok=True)
     (out / "policy_mvp_v1.json").write_text(json.dumps(policy, indent=2))
     (out / "policy_report.json").write_text(json.dumps(report, indent=2))
     volume.commit()
-    return {"counter_pipeline_overall": counts_pipe["overall"], "status": counts_pipe["status"],
-            "cues": {k: v for k, v in report["cues"].items() if isinstance(v, dict)
-                     and "precision_vs_reference" in v and True},
+    return {"counter_pipeline_overall": counts_pipe["overall"], "counter_true_route_overall": counts_true["overall"],
+            "status": counts_pipe["status"],
+            "cues": {k: {"fired": v["fired"], "per_minute": v["per_minute"]} for k, v in report["cues"].items()
+                     if isinstance(v, dict)},
             "wrong_side_or_exercise": report["wrong_side_or_exercise"],
             "poor_tracking": report["poor_tracking"], "wall_s": time.time() - t0}
 
@@ -1130,58 +1125,6 @@ def status(full: bool = False) -> None:
     _print({"state": s.get("state"), "current": s.get("current"), "updated": s.get("updated"),
             "steps_done": list((s.get("steps") or {}).keys()), "spent_est_usd": s.get("spent_est_usd"),
             "reason": s.get("reason"), "selection": r.get(SELECTION_FILE)})
-
-
-@app.function(image=train_image, volumes={MOUNT: volume}, cpu=4.0, memory=16384, timeout=1800)
-def counter_diag_remote(variant: str, n_traces: int = 6) -> dict[str, Any]:
-    """Diagnostic: counter on OptiTrack traces vs a simple mid-line crossing count (train only)."""
-    import numpy as np
-    from rehablens_ml.mvp import policy as P
-    from rehablens_ml.mvp import reference as R
-    from rehablens_ml.mvp.dataset import load_dataset
-
-    t0 = time.time()
-    volume.reload()
-    pf = _preflight_doc()
-    ds = load_dataset(_cache(variant) / "dataset_train.npz")
-    params = P.counter_params(ds, pf["catalog"], pf["train_subjects"])
-    seen, per_ex, traces = set(), {}, []
-    for c in range(len(ds["clip_subject"])):
-        s, e = str(ds["clip_subject"][c]), str(ds["clip_exercise"][c])
-        if (s, e) in seen or P.method_for(e) != "angle":
-            continue
-        vals, rad = P.reference_signal(ds, c, e)
-        v = vals[np.isfinite(vals)]
-        if v.size < 30:
-            continue
-        seen.add((s, e))
-        lo, hi = np.quantile(v, 0.05), np.quantile(v, 0.95)
-        mid, hys = (lo + hi) / 2, 0.15 * (hi - lo)
-        above, cross = None, 0
-        for x in v:
-            if above is None:
-                above = x > mid
-            elif not above and x > mid + hys:
-                above, cross = True, cross + 1
-            elif above and x < mid - hys:
-                above = False
-        ev = P.run_counter("angle", params[e]["params"], vals, rad)
-        d = per_ex.setdefault(e, {"counter": [], "crossings": [], "finite_frac": [], "range": []})
-        d["counter"].append(len(ev)); d["crossings"].append(cross)
-        d["finite_frac"].append(round(float(np.isfinite(vals).mean()), 3)); d["range"].append(round(float(hi - lo), 1))
-        if len(traces) < n_traces and e in ("01", "03", "05", "07", "09", "13"):
-            traces.append({"exercise": e, "counter": len(ev), "crossings": cross, "a_min": params[e]["params"]["a_min"],
-                           "trace_1hz": [None if not np.isfinite(x) else round(float(x), 1) for x in vals[::15]],
-                           "events": [(round(x.t_start, 1), round(x.t_end, 1), round(x.excursion, 1)) for x in ev]})
-    summ = {e: {"mean_counter": float(np.mean(d["counter"])), "mean_crossings": float(np.mean(d["crossings"])),
-                "median_range": float(np.median(d["range"])), "min_finite_frac": min(d["finite_frac"]),
-                "a_min": params[e]["params"]["a_min"]} for e, d in sorted(per_ex.items())}
-    return {"per_exercise": summ, "traces": traces, "wall_s": time.time() - t0}
-
-
-@app.local_entrypoint()
-def counter_diag(variant: str = "full") -> None:
-    _print(counter_diag_remote.remote(variant))
 
 
 @app.function(image=mp_image, volumes={MOUNT: volume}, cpu=1.0, memory=2048, timeout=7200)

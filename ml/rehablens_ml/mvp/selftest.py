@@ -91,7 +91,7 @@ def run(with_tflite: bool = True) -> dict[str, Any]:
     out["angle_mae"] = {k: v["overall"].get("mae") for k, v in res.items()}
     out["pred_route"] = E.angle_metrics(ds, cat, q, dec["step_route"])["routing"]
     out["selection"] = E.select_angle(res)
-    chk = P.reference_check(ds, cat, folds, qg, dec, 0.4, with_cues=True)
+    chk = P.protocol_check(ds, cat, folds, qg, dec, 0.4, with_cues=True)
     out["counter_true_route"] = P.summarize_counts(chk["rows"], "true_route")["overall"]
     out["cues"] = {k: v for k, v in P.summarize_cues(chk["cue_rows"]).items() if isinstance(v, dict)}
     out["sim_assign"] = P.simulated_assignment_check(dec, ds)
