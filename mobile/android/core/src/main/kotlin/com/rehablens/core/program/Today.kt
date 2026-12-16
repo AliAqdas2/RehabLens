@@ -2,6 +2,8 @@ package com.rehablens.core.program
 
 import com.rehablens.core.bundle.CatalogEntry
 import com.rehablens.core.bundle.TypicalBand
+import com.rehablens.core.live.PlannedExercise
+import com.rehablens.core.live.SessionPlan
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -24,6 +26,24 @@ fun List<PlanItem>.nextPlannedDay(date: LocalDate): LocalDate? =
 fun PlanItem.setsDone(sets: List<SetRecord>, catalog: Map<String, CatalogEntry>): Int = sets.count { set ->
     val mine = if (set.planItemId != null) set.planItemId == id else catalog[set.exerciseId]?.let(::accepts) == true
     mine && set.reps.size >= (set.targetReps ?: reps)
+}
+
+/** What a session started on [date] works through: that day's exercises with the sets already done. */
+fun sessionPlan(
+    date: LocalDate,
+    plan: List<PlanItem>,
+    sessions: List<SessionRecord>,
+    catalog: Map<String, CatalogEntry>,
+): SessionPlan {
+    val sets = sessions.filter { it.date == date }.flatMap { it.sets }
+    return SessionPlan(
+        plan.dueOn(date).map { item ->
+            PlannedExercise(
+                item.id, item.exerciseName, item.side, item.sets, item.reps, item.restSec,
+                setsDone = item.setsDone(sets, catalog),
+            )
+        },
+    )
 }
 
 fun mondayOf(date: LocalDate): LocalDate = date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))

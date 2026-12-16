@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -53,9 +54,11 @@ import com.rehablens.app.design.LiveType
 import com.rehablens.app.design.PrimaryButton
 import com.rehablens.app.design.SecondaryButton
 import com.rehablens.app.design.overCamera
+import com.rehablens.core.live.ExtraReason
 import com.rehablens.core.live.OverlayFrame
 import com.rehablens.core.live.SessionState
 import com.rehablens.core.live.SessionStatus
+import com.rehablens.core.live.SetTarget
 import kotlin.math.roundToInt
 
 class SessionActions(
@@ -87,8 +90,10 @@ fun LiveSessionScreen(
     val top = safeArea.calculateTopPadding()
     Box(Modifier.fillMaxSize().background(LiveColors.bg)) {
         camera?.invoke(Modifier.fillMaxSize())
-        val reps = stringResource(R.string.session_view_reps, state.repCount, state.plan.repsPerSet)
-        val description = stringResource(R.string.session_view_description, "$reps $cue")
+        val description = stringResource(
+            if (state.status == SessionStatus.GUIDED) R.string.session_view_guided else R.string.session_view_description,
+            if (state.exercise == null) cue else "${repsText(state)} $cue",
+        )
         SessionOverlay(
             overlay, guide, mirrored,
             Modifier.fillMaxSize().semantics { contentDescription = description },
@@ -98,8 +103,10 @@ fun LiveSessionScreen(
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 TopBar(state, actions, Modifier.padding(top = top + 8.dp, start = 16.dp, end = 16.dp))
                 // During the rest the timer needs the room, and the panel repeats the count.
-                if (!resting(state)) RepCounter(state, Modifier.padding(top = top + 72.dp, start = 24.dp))
-                Legend(Modifier.align(Alignment.TopEnd).padding(top = top + 84.dp, end = 24.dp))
+                if (state.exercise != null && !resting(state)) RepCounter(state, Modifier.padding(top = top + 72.dp, start = 24.dp))
+                if (state.status == SessionStatus.GUIDED) {
+                    Legend(Modifier.align(Alignment.TopEnd).padding(top = top + 84.dp, end = 24.dp))
+                }
                 BigTimer(state, Modifier.align(Alignment.Center))
                 if (state.needsLight) {
                     Text(
@@ -122,7 +129,17 @@ fun LiveSessionScreen(
 }
 
 private fun resting(state: SessionState) =
-    state.status == SessionStatus.SET_COMPLETE && state.setIndex + 1 < state.plan.sets
+    state.status == SessionStatus.SET_COMPLETE && state.next != null
+
+/** For screen readers: the count, with the target if there is one. */
+@Composable
+private fun repsText(state: SessionState): String = state.target.let { target ->
+    if (target == null) pluralStringResource(R.plurals.session_view_count, state.repCount, state.repCount)
+    else stringResource(R.string.session_view_reps, state.repCount, target.reps)
+}
+
+@Composable
+private fun setText(target: SetTarget) = stringResource(R.string.session_set, target.set, target.sets)
 
 @Composable
 private fun sideLabel(side: String) =
@@ -130,16 +147,24 @@ private fun sideLabel(side: String) =
 
 @Composable
 private fun messages(state: SessionState): Pair<String, String> = when (state.status) {
-    SessionStatus.COUNTDOWN ->
-        stringResource(R.string.session_get_ready) to stringResource(R.string.session_get_ready_sub)
-    SessionStatus.TRACKING -> {
+    SessionStatus.GET_READY ->
+        if (state.tilted) stringResource(R.string.level_phone) to stringResource(R.string.session_tilted_sub)
+        else stringResource(R.string.session_get_ready) to stringResource(R.string.session_get_ready_sub)
+    SessionStatus.DETECTING, SessionStatus.COUNTING, SessionStatus.GUIDED -> {
         val cue = state.activeCue
+        val otherSide = state.otherSideText
+        val detail = when {
+            state.status == SessionStatus.COUNTING -> stringResource(R.string.session_first_rep)
+            state.needsStart -> stringResource(R.string.session_hold_still)
+            else -> ""
+        }
         when {
             state.tilted -> stringResource(R.string.level_phone) to stringResource(R.string.session_tilted_sub)
             cue != null -> cue.text to cue.detail
             state.exercise == null ->
                 stringResource(R.string.session_detecting) to stringResource(R.string.session_detecting_sub)
-            else -> stringResource(R.string.session_tracking) to ""
+            otherSide != null -> otherSide to detail
+            else -> stringResource(R.string.session_tracking) to detail
         }
     }
     SessionStatus.LOST_BODY ->
@@ -147,7 +172,7 @@ private fun messages(state: SessionState): Pair<String, String> = when (state.st
     SessionStatus.PAUSED ->
         stringResource(R.string.session_paused) to stringResource(R.string.session_paused_sub)
     SessionStatus.SET_COMPLETE, SessionStatus.DONE ->
-        stringResource(R.string.session_set_done, state.setIndex + 1) to 
+        stringResource(R.string.session_set_done, state.target?.set ?: 1) to
             stringResource(R.string.session_set_result, state.repCount, state.exercise?.name.orEmpty())
 }
 
@@ -160,15 +185,24 @@ private fun TopBar(state: SessionState, actions: SessionActions, modifier: Modif
             drawLine(Color.White, Offset(b, a), Offset(a, b), 2.dp.toPx(), StrokeCap.Round)
         }
         Column(Modifier.weight(1f).padding(horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                state.exercise?.name ?: stringResource(R.string.session_detecting_title),
-                style = LiveType.rowTitle.overCamera(), maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            val set = stringResource(R.string.session_set, state.setIndex + 1, state.plan.sets)
-            Text(
-                state.exercise?.let { "${sideLabel(it.side)} · $set" } ?: set,
-                style = LiveType.secondary.overCamera(),
-            )
+            val exercise = state.exercise
+            if (exercise != null) {
+                Text(
+                    exercise.name,
+                    style = LiveType.rowTitle.overCamera(), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                val place = state.target?.let { setText(it) } ?: when (state.extra) {
+                    ExtraReason.SETS_DONE -> stringResource(R.string.session_sets_done)
+                    ExtraReason.NOT_PLANNED, ExtraReason.OTHER_SIDE -> stringResource(R.string.session_not_planned)
+                    ExtraReason.NO_PLAN, null -> null
+                }
+                Text(
+                    listOfNotNull(sideLabel(exercise.side), place).joinToString(" · "),
+                    style = LiveType.secondary.overCamera(),
+                )
+            } else if (state.status == SessionStatus.DETECTING) {
+                Text(stringResource(R.string.session_detecting_title), style = LiveType.rowTitle.overCamera())
+            }
         }
         if (state.status == SessionStatus.PAUSED) {
             CircleButton(stringResource(R.string.session_resume), actions.onResume) {
@@ -209,11 +243,12 @@ private fun CircleButton(label: String, onClick: () -> Unit, icon: DrawScope.() 
 
 @Composable
 private fun RepCounter(state: SessionState, modifier: Modifier) {
-    val description = stringResource(R.string.session_view_reps, state.repCount, state.plan.repsPerSet)
+    val description = repsText(state)
     Column(modifier.clearAndSetSemantics { contentDescription = description }) {
         Text("${state.repCount}", style = LiveType.reps.overCamera())
         Text(
-            stringResource(R.string.session_of_reps, state.plan.repsPerSet),
+            state.target?.let { stringResource(R.string.session_of_reps, it.reps) }
+                ?: pluralStringResource(R.plurals.session_reps, state.repCount),
             style = LiveType.secondary.overCamera(),
             modifier = Modifier.padding(top = 4.dp),
         )
@@ -243,15 +278,19 @@ private fun LegendRow(label: String, dot: DrawScope.() -> Unit) {
 @Composable
 private fun BigTimer(state: SessionState, modifier: Modifier) {
     when (state.status) {
-        SessionStatus.COUNTDOWN ->
-            Text("${state.secondsLeft}", style = LiveType.countdown.overCamera(), modifier = modifier)
-        SessionStatus.SET_COMPLETE -> if (resting(state)) Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        SessionStatus.SET_COMPLETE -> state.next?.let { next -> Column(modifier.padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(stringResource(R.string.session_rest), style = LiveType.cue.overCamera())
             Text(
                 "%d:%02d".format(state.secondsLeft / 60, state.secondsLeft % 60),
                 style = LiveType.reps.overCamera(),
             )
-        }
+            val side = next.planned.side?.let { ", ${sideLabel(it).lowercase()}" }.orEmpty()
+            Text(
+                stringResource(R.string.session_next, next.planned.exerciseName + side, setText(next)),
+                style = LiveType.rowTitle.overCamera(), textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 12.dp),
+            )
+        } }
         else -> Unit
     }
 }

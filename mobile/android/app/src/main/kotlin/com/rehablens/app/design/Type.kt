@@ -35,7 +35,6 @@ class TypeStyles internal constructor(p: Palette) {
     // Live session
     val cue = style(18, 24, FontWeight.SemiBold, p.text)
     val reps = style(80, 80, FontWeight.Bold, p.text).copy(letterSpacing = (-0.02).em)
-    val countdown = style(120, 120, FontWeight.Bold, p.text).copy(letterSpacing = (-0.02).em)
 
     private fun style(size: Int, line: Int, weight: FontWeight, color: Color) = TextStyle(
         fontFamily = Inter,

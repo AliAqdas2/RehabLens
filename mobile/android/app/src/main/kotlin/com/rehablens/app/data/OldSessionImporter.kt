@@ -69,8 +69,8 @@ class OldSessionImporter(
                     planItemId = null,
                     exerciseId = set.exerciseId,
                     setIndex = set.setIndex,
-                    targetReps = old.repsPerSet,
-                    incompleteReps = 0, // wasn't recorded
+                    targetReps = set.targetReps ?: old.repsPerSet,
+                    incompleteReps = set.incompleteReps, // 0 in the oldest files, which didn't record it
                     startedAtMs = endMs,
                     endedAtMs = endMs,
                     reps = set.reps.map { RepRecord(it.durationS, it.rangeDeg) },

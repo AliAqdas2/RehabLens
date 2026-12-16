@@ -1,6 +1,8 @@
 package com.rehablens.core.program
 
 import com.rehablens.core.bundle.loadMvpBundle
+import com.rehablens.core.live.PlannedExercise
+import com.rehablens.core.live.SessionPlan
 import java.io.File
 import java.time.DayOfWeek
 import java.time.DayOfWeek.FRIDAY
@@ -72,6 +74,28 @@ class TodayTest {
         assertEquals(TodayStatus.DONE, done.status)
         assertNull(done.minutes)
         assertEquals(12, done.repsToday)
+    }
+
+    /** The session gets the same exercises and the same progress as the Today screen shows. */
+    @Test
+    fun aSessionStartsWithWhatIsLeftToday() {
+        val plan = listOf(
+            item(side = "left", reps = 12, rest = 60), item("Circular pendulum", sets = 1), item("Lift extended leg", days = setOf(MONDAY)),
+        )
+        val sessions = listOf(
+            session(wednesday, set("09", reps = 12, target = 12), set("13", reps = 12, target = 12), set("16")),
+            session(wednesday.minusDays(1), set("09", reps = 12, target = 12)),
+        )
+        val session = sessionPlan(wednesday, plan, sessions, catalog)
+        assertEquals(
+            listOf(
+                PlannedExercise(plan[0].id, "Shoulder flexion", "left", sets = 2, reps = 12, restSec = 60, setsDone = 1),
+                PlannedExercise(plan[1].id, "Circular pendulum", null, sets = 1, reps = 4, restSec = 30, setsDone = 1),
+            ),
+            session.exercises,
+        )
+        assertEquals(today(plan, sessions).items.map { it.setsDone }, session.exercises.map { it.setsDone })
+        assertEquals(SessionPlan(), sessionPlan(wednesday, emptyList(), sessions, catalog))
     }
 
     @Test

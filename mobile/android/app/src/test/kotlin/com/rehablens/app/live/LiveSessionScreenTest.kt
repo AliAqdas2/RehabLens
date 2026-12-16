@@ -22,10 +22,14 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.rehablens.core.bundle.loadMvpBundle
 import com.rehablens.core.live.LiveSessionEngine
 import com.rehablens.core.live.OverlayFrame
+import com.rehablens.core.live.PlannedExercise
+import com.rehablens.core.live.RepResult
 import com.rehablens.core.live.ScriptedModels
 import com.rehablens.core.live.SessionPlan
+import com.rehablens.core.live.SessionResult
 import com.rehablens.core.live.SessionState
 import com.rehablens.core.live.SessionStatus
+import com.rehablens.core.live.SetResult
 import com.rehablens.core.live.exercisesFrom
 import com.rehablens.core.live.parseRecording
 import org.junit.Assert.assertEquals
@@ -61,6 +65,10 @@ class LiveSessionScreenTest(private val size: String) {
         error("$recording never reached the wanted moment")
     }
 
+    private fun planned(id: String, reps: Int = 4, sets: Int = 2, setsDone: Int = 0) = bundle.catalog.getValue(id).let {
+        PlannedExercise("plan-$id", it.name, it.side, sets, reps, restSec = 45, setsDone)
+    }
+
     private fun content(screen: @Composable () -> Unit) {
         RuntimeEnvironment.setQualifiers("$size-port-mdpi")
         compose.setContent { RehabTheme(live = true) { screen() } }
@@ -80,7 +88,7 @@ class LiveSessionScreenTest(private val size: String) {
     /** Third rep under way, with the guide showing. */
     private fun tracking(id: String) {
         var reachedRep = 0L
-        val plan = SessionPlan(repsPerSet = 12, sets = 3, restSec = 45)
+        val plan = SessionPlan(listOf(planned(id, reps = 12, sets = 3)))
         val e = engine("exercise-$id", plan) {
             if (it.state.repCount >= 2) reachedRep++
             it.overlay.guide != null && reachedRep > 15
@@ -102,20 +110,63 @@ class LiveSessionScreenTest(private val size: String) {
     @Test fun exercise11() = tracking("11")
     @Test fun exercise16() = tracking("16")
 
-    private val plan = SessionPlan(repsPerSet = 4, sets = 2, restSec = 45)
+    private val plan = SessionPlan(listOf(planned("01"), planned("04")))
+    private val lastSet = SessionPlan(listOf(planned("01", sets = 1)))
 
     @Test
-    fun countdown() {
-        show(engine("exercise-01", plan) { it.state.secondsLeft == 2 })
-        compose.onNodeWithText("2").assertIsDisplayed()
-        snap("countdown")
+    fun getReady() {
+        show(engine("exercise-01", plan) { it.overlay.pose == null })
+        compose.onNodeWithText("Get ready").assertIsDisplayed()
+        compose.onNodeWithText("Guide").assertDoesNotExist()
+        compose.onNodeWithText("0").assertDoesNotExist()
+        snap("get_ready")
     }
 
     @Test
     fun detecting() {
-        show(engine("exercise-01", plan) { it.state.status == SessionStatus.TRACKING })
+        show(engine("exercise-01", plan) { it.state.status == SessionStatus.DETECTING })
         compose.onNodeWithText("Detecting exercise…").assertIsDisplayed()
         snap("detecting")
+    }
+
+    @Test
+    fun countingBeforeTheFirstRep() {
+        show(engine("exercise-01", plan) { it.state.status == SessionStatus.COUNTING })
+        compose.onNodeWithText("Complete one full rep to turn on the guide.").assertIsDisplayed()
+        compose.onNodeWithText("Guide").assertDoesNotExist()
+        compose.onNodeWithText("Left · Set 1 of 2").assertIsDisplayed()
+        snap("counting")
+    }
+
+    @Test
+    fun withoutATarget() {
+        val none = engine("exercise-01", SessionPlan()) { it.state.repCount == 2 }
+        show(none)
+        compose.onNodeWithText("Left").assertIsDisplayed()
+        compose.onNodeWithContentDescription("2 reps.").assertIsDisplayed()
+    }
+
+    @Test
+    fun finishedSetsAreNamed() {
+        show(engine("exercise-01", SessionPlan(listOf(planned("01", setsDone = 2)))) { it.state.repCount == 1 })
+        compose.onNodeWithText("Left · Planned sets done").assertIsDisplayed()
+        compose.onNodeWithContentDescription("1 rep.").assertIsDisplayed()
+    }
+
+    @Test
+    fun otherSide() {
+        show(engine("exercise-01", SessionPlan(listOf(planned("05")))) { it.state.repCount == 2 })
+        compose.onNodeWithText("This looks like the other side. Your plan says Knee bend no support, right.").assertIsDisplayed()
+        compose.onNodeWithText("Left · Not in today’s plan").assertIsDisplayed()
+        snap("other_side")
+    }
+
+    @Test
+    fun startNotKnown() {
+        val e = engine("exercise-01", plan) { it.state.repCount == 2 }
+        show(e.state.copy(needsStart = true, typicalRange = null), OverlayFrame(e.overlay.pose))
+        compose.onNodeWithText("Hold still in your starting position to see the guide.").assertIsDisplayed()
+        snap("start_not_known")
     }
 
     @Test
@@ -163,6 +214,7 @@ class LiveSessionScreenTest(private val size: String) {
             SessionActions(onFinishRest = { next++ }),
         )
         compose.onNodeWithText("0:45").assertIsDisplayed()
+        compose.onNodeWithText("Next: Knee bend no support, left\nSet 2 of 2").assertIsDisplayed()
         compose.onNodeWithText("Start next set").performClick()
         assertEquals(1, next)
         snap("set_complete")
@@ -170,7 +222,7 @@ class LiveSessionScreenTest(private val size: String) {
 
     @Test
     fun lastSetCompleteThenDone() {
-        val e = engine("exercise-01", plan.copy(sets = 1)) { it.state.status == SessionStatus.SET_COMPLETE }
+        val e = engine("exercise-01", lastSet) { it.state.status == SessionStatus.SET_COMPLETE }
         show(e)
         compose.onNodeWithText("See results").assertIsDisplayed()
         snap("last_set_complete")
@@ -178,12 +230,31 @@ class LiveSessionScreenTest(private val size: String) {
 
     @Test
     fun done() {
-        val e = engine("exercise-01", plan.copy(sets = 1)) { it.state.status == SessionStatus.SET_COMPLETE }
+        val e = engine("exercise-01", lastSet) { it.state.status == SessionStatus.SET_COMPLETE }
         e.finishRest()
         assertEquals(SessionStatus.DONE, e.state.status)
         content { SummaryPane(e.result(), bundle.cueText, null) {} }
         compose.onNodeWithText("Session finished").assertIsDisplayed()
         snap("done")
+    }
+
+    @Test
+    fun resultsNameExtrasAndIncompleteReps() {
+        fun set(id: String, reps: Int, planItem: String?, incomplete: Int) = bundle.catalog.getValue(id).let { e ->
+            SetResult(
+                0, id, e.name, e.side, "Experimental", List(reps) { RepResult(3.2) }, emptyMap(),
+                planItem, planItem?.let { 4 }, incomplete,
+            )
+        }
+        val result = SessionResult(false, listOf(set("10", 3, "plan-10", 1), set("16", 5, null, 0), set("11", 0, "plan-11", 2)))
+        content { SummaryPane(result, bundle.cueText, null) {} }
+        compose.onNodeWithText("Set 1 · Horizontal weighted openings, Left").assertIsDisplayed()
+        compose.onNodeWithText("3 of 4 reps (Experimental count)").assertIsDisplayed()
+        compose.onNodeWithText("1 incomplete rep, not counted").assertIsDisplayed()
+        compose.onNodeWithText("Extra · Circular pendulum, Right").assertIsDisplayed()
+        compose.onNodeWithText("5 reps (Experimental count)").assertIsDisplayed()
+        compose.onNodeWithText("2 incomplete reps, not counted").assertIsDisplayed()
+        snap("done_mixed")
     }
 
     @Test

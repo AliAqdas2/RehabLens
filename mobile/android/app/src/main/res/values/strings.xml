@@ -44,7 +44,7 @@
     <string name="today_title_none">No plan for today</string>
     <string name="today_title_done">Done for today</string>
     <string name="today_title_rest">Rest day</string>
-    <string name="today_none_text">You can still start a session.</string>
+    <string name="today_none_text">You can still start a session. Your exercises are counted without a target.</string>
     <string name="today_rest_text">Nothing is planned for today.</string>
     <string name="today_program_week">Week %1$d of %2$d</string>
     <string name="today_starter">Starter plan. Not prescribed by a physiotherapist.</string>
@@ -102,7 +102,12 @@
     <string name="session_keep_going">Continue session</string>
     <string name="session_angle">%1$s · typical %2$d–%3$d°</string>
     <string name="session_get_ready">Get ready</string>
-    <string name="session_get_ready_sub">Step back and get into your starting position.</string>
+    <string name="session_get_ready_sub">Get into your starting position and hold still. You’ll hear a tone when we’re ready.</string>
+    <string name="session_first_rep">Complete one full rep to turn on the guide.</string>
+    <string name="session_hold_still">Hold still in your starting position to see the guide.</string>
+    <string name="session_not_planned">Not in today’s plan</string>
+    <string name="session_sets_done">Planned sets done</string>
+    <string name="session_next">Next: %1$s\n%2$s</string>
     <string name="session_tracking">Tracking you clearly. Keep going.</string>
     <string name="session_lost">Step back so your whole body is in frame.</string>
     <string name="session_lost_sub">Counting is on hold until we can see you.</string>
@@ -126,8 +131,23 @@
     <string name="session_summary_early">Session ended early</string>
     <string name="session_summary_empty">No reps were counted.</string>
     <string name="session_summary_set">Set %1$d</string>
+    <string name="session_summary_extra">Extra</string>
+    <string name="session_summary_count_of">%1$d of %2$d reps (%3$s count)</string>
+    <plurals name="session_summary_incomplete">
+        <item quantity="one">%d incomplete rep, not counted</item>
+        <item quantity="other">%d incomplete reps, not counted</item>
+    </plurals>
     <string name="session_summary_flag">%1$s (shown %2$d×)</string>
-    <string name="session_view_description">Live camera view with your skeleton and the guide. %1$s</string>
+    <string name="session_view_description">Live camera view. %1$s</string>
+    <string name="session_view_guided">Live camera view with your skeleton and the guide. %1$s</string>
+    <plurals name="session_view_count">
+        <item quantity="one">%d rep.</item>
+        <item quantity="other">%d reps.</item>
+    </plurals>
+    <plurals name="session_reps">
+        <item quantity="one">rep</item>
+        <item quantity="other">reps</item>
+    </plurals>
     <string name="session_view_reps">%1$d of %2$d reps.</string>
     <string name="session_detecting_title">Detecting exercise…</string>
     <string name="session_detecting">Start your exercise</string>

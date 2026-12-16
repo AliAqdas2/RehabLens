@@ -64,8 +64,7 @@ Follows the reference's Today artboard, top to bottom:
 
 Start opens `LiveSessionActivity` at once: no form in between. The remaining planned sets go with it (plan 03 §4). Camera permission and the one-time notice are asked there, over the live screen.
 
-**Not complete until later steps:** Row progress and the week dots need saved sessions, so they fill in from step 8. Until step 5 the live session uses its existing default (4 reps, 1 set) for any exercise. Until then those parts are hidden, not faked:
-- Step 5 adds "Your exercises are counted without a target" to the "No plan" text. Today it wouldn't be true.
+**Not complete until later steps:** Row progress and the week dots need saved sessions, so they fill in from step 8. Until then those parts are hidden, not faked:
 - Step 8 removes `.copy(week = null)` in `TodayViewModel`, which shows the week.
 - A day counts as done in the week when at least one set was saved on it.
 

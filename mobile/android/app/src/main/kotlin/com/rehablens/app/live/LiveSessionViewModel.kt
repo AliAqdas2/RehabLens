@@ -1,8 +1,11 @@
 package com.rehablens.app.live
 
 import android.app.Application
+import android.media.AudioManager
+import android.media.ToneGenerator
 import android.os.SystemClock
 import android.speech.tts.TextToSpeech
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.rehablens.core.bundle.MvpBundle
@@ -48,6 +51,8 @@ class LiveSessionViewModel(
     private var tts: TextToSpeech? = null
     @Volatile
     private var ttsReady = false
+    @Volatile
+    private var tones: ToneGenerator? = null
 
     var voiceCues: Boolean = false
         set(on) {
@@ -61,9 +66,13 @@ class LiveSessionViewModel(
     init {
         // Off the main thread: a tick may wait for the models to catch up.
         viewModelScope.launch(Dispatchers.Default) {
+            var before = engine.state.status
             while (isActive && engine.state.status != SessionStatus.DONE) {
                 engine.tick(SystemClock.elapsedRealtime())
                 publish()
+                val now = engine.state.status
+                if (before == SessionStatus.GET_READY && now.following) readyTone()
+                before = now
                 speakCue()
                 delay(TICK_MS)
             }
@@ -116,6 +125,16 @@ class LiveSessionViewModel(
         source?.setActive(engine.needsPoses)
     }
 
+    /** The patient is 2 m away by now and may be lying down, so they can't rely on the screen. */
+    private fun readyTone() {
+        try {
+            val tones = tones ?: ToneGenerator(AudioManager.STREAM_MUSIC, ToneGenerator.MAX_VOLUME).also { tones = it }
+            tones.startTone(ToneGenerator.TONE_PROP_BEEP, READY_TONE_MS)
+        } catch (e: RuntimeException) { // no free audio track: the screen still says it
+            Log.w("LiveSessionViewModel", "No ready tone", e)
+        }
+    }
+
     private fun speakCue() {
         val cue = engine.state.activeCue ?: return
         if (voiceCues && ttsReady && voiceGate.shouldSpeak(cue.id, SystemClock.elapsedRealtime())) {
@@ -125,10 +144,12 @@ class LiveSessionViewModel(
 
     override fun onCleared() {
         tts?.shutdown()
+        tones?.release()
         engine.close()
     }
 
     private companion object {
         const val TICK_MS = 33L
+        const val READY_TONE_MS = 200
     }
 }

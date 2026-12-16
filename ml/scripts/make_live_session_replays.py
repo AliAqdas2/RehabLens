@@ -24,7 +24,8 @@ REPO = Path(__file__).resolve().parents[2]
 BUNDLE = REPO / "artifacts" / "final_mp_v1"
 OUT = REPO / "mobile" / "android" / "replay"
 FPS, W, H = 15, 480, 640
-LEAD_S, REPS, REST_S, TAIL_S = 4.5, 4, 0.5, 1.0  # the lead covers the app's 3 s countdown
+LEAD_S, REPS, REST_S, TAIL_S = 4.5, 4, 0.5, 1.0  # at rest during the lead, so the app sees the start
+WALK_S, SIT_S = 4.0, 1.5  # for the clip that begins with walking in
 FWD, LEFT, UP = np.eye(3)  # body axes: where the chest points, the patient's left, up
 
 
@@ -42,8 +43,11 @@ def mix(a, b, deg):
     return math.cos(r) * a + math.sin(r) * b
 
 
-def body(posture: str, side: str, move: str, v: float) -> dict[int, np.ndarray]:
-    """Joint positions by MediaPipe index, in meters. `v` is the moving quantity in degrees."""
+def body(posture: str, side: str, move: str, v: float, arriving=None) -> dict[int, np.ndarray]:
+    """Joint positions by MediaPipe index, in meters. `v` is the moving quantity in degrees.
+
+    `arriving` is (how far seated, 0 to 1; walking phase in radians, or None) while the person comes in.
+    """
     lie = posture == "supine"
     trunk_up, front = (FWD, UP) if lie else (UP, FWD)  # head direction, chest direction
     if lie:
@@ -91,6 +95,15 @@ def body(posture: str, side: str, move: str, v: float) -> dict[int, np.ndarray]:
             thigh, shank = mix(-trunk_up, UP, a), mix(-trunk_up, -UP, a)
         elif working and move == "leg_raise":
             thigh = shank = mix(UP, -trunk_up, v)  # v = elevation from up
+        if arriving:
+            seated, step = arriving
+            swing = 0.0 if step is None else sign * math.sin(step)
+            thigh = mix(-UP, front, 90 * seated + 25 * swing)
+            # the knee bends while its leg swings forward
+            shank = mix(-UP, -front, 0.0 if step is None else 25 + 30 * sign * math.cos(step))
+            upper = fore = mix(-UP, front, -20 * swing)
+            p[13 + k] = shoulder + 0.28 * upper
+            p[15 + k] = p[13 + k] + 0.25 * fore
         p[25 + k] = hp + 0.42 * thigh
         p[27 + k] = p[25 + k] + 0.40 * shank
         toe = front if not (working and move in ("leg_raise",)) else trunk_up
@@ -106,7 +119,8 @@ MOVES = {  # exercise number (left side id) -> (movement, value at rest, sign of
 }
 
 
-def recording(R, name: str, ex: str, catalog: dict, policy: dict, scale=1.0, speed=1.0, away=None) -> dict:
+def recording(R, name: str, ex: str, catalog: dict, policy: dict, scale=1.0, speed=1.0, away=None,
+              walk_in=False) -> dict:
     rng = np.random.default_rng(int(ex) * 100 + len(name))
     entry = catalog[ex]
     left_id = ex if entry["side"] == "left" else f"{int(ex) - 4:02d}"
@@ -116,7 +130,8 @@ def recording(R, name: str, ex: str, catalog: dict, policy: dict, scale=1.0, spe
     # The policy times a rep between counter events, which is about 60% of this smooth out-and-back cycle.
     period = (3.0 if band is None else min(band["duration_p50"] / 0.6, 6.0)) / speed
     pause = 0.0 if move == "pendulum" else REST_S
-    total = LEAD_S + REPS * (period + pause) + TAIL_S
+    lead = LEAD_S + (WALK_S + SIT_S if walk_in else 0.0)
+    total = lead + REPS * (period + pause) + TAIL_S
     yaw = math.radians({"left": 25, "right": -25}[entry["side"]] if entry["posture"] != "supine" else 0)
     # Body to MediaPipe world (x right, y down, z away). The patient faces the camera, turned by yaw.
     c, s = math.cos(yaw), math.sin(yaw)
@@ -125,9 +140,9 @@ def recording(R, name: str, ex: str, catalog: dict, policy: dict, scale=1.0, spe
     frames = []
     for i in range(int(total * FPS)):
         t = i / FPS
-        rep, u = divmod(max(0.0, t - LEAD_S), period + pause)
+        rep, u = divmod(max(0.0, t - lead), period + pause)
         if move == "pendulum":
-            v = 360.0 * REPS * min(1.0, max(0.0, t - LEAD_S) / (REPS * period)) * 1.02
+            v = 360.0 * REPS * min(1.0, max(0.0, t - lead) / (REPS * period)) * 1.02
         else:
             depth = (1 - math.cos(2 * math.pi * u / period)) / 2 if rep < REPS and u < period else 0.0
             v = rest + sign * reach * depth
@@ -135,7 +150,12 @@ def recording(R, name: str, ex: str, catalog: dict, policy: dict, scale=1.0, spe
         if away and away[0] <= t < away[1]:
             frames.append({"t": t_ms, "image": [], "world": []})
             continue
-        joints = body(entry["posture"], entry["side"], move, v)
+        arriving = None
+        if walk_in and t < WALK_S:
+            arriving = (0.0, 2 * math.pi * t)  # one stride a second
+        elif walk_in and t < WALK_S + SIT_S:
+            arriving = ((1 - math.cos(math.pi * (t - WALK_S) / SIT_S)) / 2, None)
+        joints = body(entry["posture"], entry["side"], move, v, arriving)
         image, world = [], []
         for lm in R.REC_LANDMARKS:
             x, y, z = to_world @ joints[lm]
@@ -191,6 +211,7 @@ def main() -> None:
     clips += [
         recording(R, "small-range-01", "01", catalog, policy, scale=0.6),
         recording(R, "too-fast-09", "09", catalog, policy, speed=3.2),
+        recording(R, "walk-in-01", "01", catalog, policy, walk_in=True),
         recording(R, "out-of-frame-01", "01", catalog, policy, away=(LEAD_S + 15.0, LEAD_S + 17.5)),
     ]
     for clip in clips:

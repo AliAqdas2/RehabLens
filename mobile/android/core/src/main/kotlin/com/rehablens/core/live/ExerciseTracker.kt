@@ -21,7 +21,7 @@ internal class Sample(
     val detected: Boolean,
     /** False while the phone is tilted: directions relative to "up" can't be trusted then. */
     val upright: Boolean,
-    /** False for the end of the countdown, which only shows whether the patient was at rest. */
+    /** False before the patient is ready. That part only shows whether they were at rest. */
     val counts: Boolean = true,
 )
 
@@ -49,9 +49,20 @@ internal class ExerciseTracker(
     private var moved = false
     private var wasStarted = false
 
+    /**
+     * Where the patient rests, and which way they move from there. The counter's own start value isn't
+     * used for this, because it drifts by a few degrees with every rep.
+     */
+    private var rest: Double? = null
+    private var direction = 0
+    private var heldSteps = 0
+
     val events = mutableListOf<RepEvent>()
     private val ranges = mutableListOf<Double?>()
     val cues = mutableMapOf<String, Int>()
+
+    /** Out and all the way back. Only these count for the patient. */
+    val completeReps: Int get() = events.count { it.completeReturn }
     var lastT = Double.NEGATIVE_INFINITY
         private set
 
@@ -59,16 +70,15 @@ internal class ExerciseTracker(
     var signal: Double? = null
         private set
 
-    /** +1 or -1 once the movement direction is known, else 0. */
-    val direction: Int get() = repCounter?.direction ?: 0
-    val baseline: Double? get() = repCounter?.baseline
-
     /**
      * Where a typical rep ends is only known if measuring began at rest. Someone already moving
      * would get it backwards or too small, so ranges, cues and the guide stay off.
      * Counting is not affected.
      */
     val startKnown: Boolean get() = stillSteps >= STILL_STEPS
+
+    /** The patient has to hold still in the starting position before a guide is possible. */
+    val needsStart: Boolean get() = !isCircle && rest == null
     val isCircle: Boolean get() = circleCounter != null
 
     val displayAngle: Double?
@@ -77,8 +87,8 @@ internal class ExerciseTracker(
     val typicalRange: AngleRange?
         get() {
             val band = exercise.typical
-            val base = baseline
-            if (!exercise.angleShown || band == null || base == null || direction == 0 || !startKnown) return null
+            val base = rest
+            if (!exercise.angleShown || band == null || base == null || direction == 0) return null
             val a = display((base + direction * band.excursionP10).coerceIn(0.0, 180.0))
             val b = display((base + direction * band.excursionP90).coerceIn(0.0, 180.0))
             return AngleRange(minOf(a, b), maxOf(a, b))
@@ -88,8 +98,8 @@ internal class ExerciseTracker(
     val guideSignal: Double?
         get() {
             val band = exercise.typical ?: return null
-            val base = baseline ?: return null
-            if (direction == 0 || !startKnown) return null
+            val base = rest ?: return null
+            if (direction == 0) return null
             val end = base + direction * band.excursionP50
             return if (method == "angle") end.coerceIn(0.0, 180.0) else end
         }
@@ -134,20 +144,33 @@ internal class ExerciseTracker(
     /** Follow the signal from just before the counter takes its start value to just after. */
     private fun checkStart() {
         val params = exercise.counter.params ?: return
-        val started = baseline != null
+        val started = repCounter!!.baseline != null
         if (wasStarted && !started) forgetStart() // the counter began anew after a gap
         wasStarted = started
-        if (startKnown && started) return
         val raw = signal ?: return
         val value = smoothed.let { if (it == null) raw else it + params.emaAlpha * (raw - it) }
         smoothed = value
+        learnRest(value, started, params.aMin)
+        if (startKnown && started) return
         val from = stillFrom
         if (from != null && abs(value - from) <= STILL_DEG) {
             if (!moved) stillSteps++
+            heldSteps++
         } else {
             if (started && from != null) moved = true
             stillFrom = value
             stillSteps = 0
+            heldSteps = 0
+        }
+    }
+
+    /** Measuring began at rest, or the patient held still later. The next movement gives the direction. */
+    private fun learnRest(value: Double, started: Boolean, aMin: Double) {
+        val known = rest
+        if (known == null) {
+            if ((startKnown && started) || heldSteps >= HOLD_STEPS) rest = value
+        } else if (direction == 0 && abs(value - known) >= aMin) {
+            direction = if (value > known) 1 else -1
         }
     }
 
@@ -157,6 +180,9 @@ internal class ExerciseTracker(
         stillSteps = 0
         moved = false
         wasStarted = false
+        heldSteps = 0
+        rest = null
+        direction = 0
     }
 
     private fun unwrap(azimuth: Double) {
@@ -176,10 +202,18 @@ internal class ExerciseTracker(
         signal = null
     }
 
-    fun result(setIndex: Int) = SetResult(
-        setIndex, exercise.id, exercise.name, exercise.side, exercise.counterStatus,
-        events.zip(ranges) { event, range -> RepResult(event.duration, range) },
-        cues.toMap(),
+    fun result(target: SetTarget?) = SetResult(
+        setIndex = target?.let { it.set - 1 } ?: 0,
+        exerciseId = exercise.id,
+        exerciseName = exercise.name,
+        side = exercise.side,
+        counterStatus = exercise.counterStatus,
+        reps = events.zip(ranges).filter { (event, _) -> event.completeReturn }
+            .map { (event, range) -> RepResult(event.duration, range) },
+        cues = cues.toMap(),
+        planItemId = target?.planned?.id,
+        targetReps = target?.reps,
+        incompleteReps = events.size - completeReps,
     )
 
     private fun display(packageDeg: Double) = toDisplay(exercise.target, packageDeg, packageDeg, packageDeg).q50
@@ -190,5 +224,8 @@ internal class ExerciseTracker(
         /** At rest: 1.5 s within 5 degrees. A typical rep of any exercise moves much further in that time. */
         const val STILL_STEPS = 22
         const val STILL_DEG = 5.0
+
+        /** 3 s. Longer than at rest above, because people also pause at the far end of a rep. */
+        const val HOLD_STEPS = 45
     }
 }

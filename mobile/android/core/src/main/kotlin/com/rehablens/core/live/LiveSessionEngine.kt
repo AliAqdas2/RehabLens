@@ -13,7 +13,7 @@ import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
-/** What to draw over the camera for one frame. */
+/** What to draw over the camera for one frame. Empty until the exercise has its first complete rep. */
 class OverlayFrame(
     val pose: SmoothedPose?,
     val guide: GuidePose? = null,
@@ -26,19 +26,29 @@ class OverlayFrame(
 /**
  * The whole live session, without camera or UI. Feed it poses with [onFrame] and time with [tick].
  *
- * The recognizer decides which of the 16 exercises is being done. Because it needs a few seconds,
- * recent samples are kept and counted once the exercise is known. Safe to call from several threads.
+ * The session waits until the patient has settled, then the recognizer decides which of the 16 exercises
+ * is being done. Because it needs a few seconds, recent samples are kept and counted once the exercise is
+ * known. The first complete rep turns on the skeleton and the guide. The plan only supplies the targets.
+ * Safe to call from several threads.
  */
 class LiveSessionEngine(
     private val bundle: MvpBundle,
     private val models: SessionModels,
-    private val plan: SessionPlan,
+    plan: SessionPlan,
 ) {
     private val exercises = exercisesFrom(bundle)
     private val smoother = PoseSmoother()
     private val decider = StableDecider(bundle.policy.decision.pMin, bundle.policy.decision.dwellSteps)
     private var recWindow = RecRingBuffer()
     private val arbiter = CueArbiter(bundle.policy.cueCooldownS)
+    private val ready = ReadyCheck()
+
+    private val planned = plan.exercises
+    /** Sets done per planned exercise, by its ID. */
+    private val done = planned.associateTo(HashMap()) { it.id to it.setsDone }
+
+    /** Exercises with a complete rep in this session. */
+    private val unlocked = HashSet<String>()
 
     /** Samples of this stretch of tracking, newest last. */
     private val history = ArrayDeque<Sample>()
@@ -54,7 +64,7 @@ class LiveSessionEngine(
     private var lastFrameT: Long? = null
     private var framesSinceTick = false
     private var sinceFrameMs = 0L
-    private var remainingMs = COUNTDOWN_MS
+    private var remainingMs = 0L
     private var unseenSince: Long? = null
     private var goodSince: Long? = null
     private var cueShownAt = 0L
@@ -62,17 +72,16 @@ class LiveSessionEngine(
     private var dimSince: Long? = null
     private var visibilityEma: Double? = null
     private val finished = mutableListOf<SetResult>()
-    private var setsCompleted = 0
 
     @Volatile
-    var state = SessionState(SessionStatus.COUNTDOWN, plan, secondsLeft = seconds(COUNTDOWN_MS))
+    var state = SessionState(SessionStatus.GET_READY)
         private set
 
     @Volatile
     var overlay = OverlayFrame(null)
         private set
 
-    /** Let the first countdown run. Until then the engine only shows the skeleton. */
+    /** Begin waiting for the patient. Until then nothing happens. */
     @Synchronized
     fun start() {
         started = true
@@ -81,7 +90,8 @@ class LiveSessionEngine(
     /** True while poses are needed. The source can rest otherwise. */
     val needsPoses: Boolean
         get() = when (state.status) {
-            SessionStatus.COUNTDOWN, SessionStatus.TRACKING, SessionStatus.LOST_BODY -> true
+            SessionStatus.GET_READY, SessionStatus.DETECTING, SessionStatus.COUNTING, SessionStatus.GUIDED,
+            SessionStatus.LOST_BODY -> true
             SessionStatus.PAUSED, SessionStatus.SET_COMPLETE, SessionStatus.DONE -> false
         }
 
@@ -100,21 +110,11 @@ class LiveSessionEngine(
         framesSinceTick = false
         if (!started) return
         when (state.status) {
-            SessionStatus.COUNTDOWN -> {
-                remainingMs -= dt
-                if (remainingMs <= 0) {
-                    sinceFrameMs = 0
-                    state = state.copy(status = SessionStatus.TRACKING, secondsLeft = 0)
-                } else {
-                    state = state.copy(secondsLeft = seconds(remainingMs))
-                }
-            }
             SessionStatus.SET_COMPLETE -> {
                 remainingMs -= dt
                 if (remainingMs <= 0) finishRest() else state = state.copy(secondsLeft = seconds(remainingMs))
             }
-            SessionStatus.TRACKING -> if (sinceFrameMs > STALL_MS) loseBody()
-            else -> Unit
+            else -> if (state.status.following && sinceFrameMs > STALL_MS) loseBody()
         }
     }
 
@@ -128,13 +128,12 @@ class LiveSessionEngine(
         val seen = limbSeen(pose)
         updateLightHint(frame)
 
-        if (state.status == SessionStatus.COUNTDOWN) {
-            overlay = OverlayFrame(pose)
-            sample(frame)
+        if (state.status == SessionStatus.GET_READY) {
+            if (started) sample(frame, seen)
             return
         }
         updateStatus(frame.t, seen)
-        sample(frame)
+        sample(frame, seen)
         if (state.status == SessionStatus.SET_COMPLETE) return // this frame finished the set
         publish(frame.t, pose, seen)
     }
@@ -151,7 +150,7 @@ class LiveSessionEngine(
             unseenSince = null
             val since = goodSince ?: t.also { goodSince = it }
             if (state.status == SessionStatus.LOST_BODY && t - since >= REGAIN_MS) {
-                state = state.copy(status = SessionStatus.TRACKING)
+                state = state.copy(status = following())
             }
         } else {
             goodSince = null
@@ -161,17 +160,23 @@ class LiveSessionEngine(
         }
     }
 
+    /** What following the patient means right now. */
+    private fun following(): SessionStatus {
+        val id = current?.exercise?.id ?: return SessionStatus.DETECTING
+        return if (id in unlocked) SessionStatus.GUIDED else SessionStatus.COUNTING
+    }
+
     /** Turn camera frames into the steady 15 Hz steps the models were trained on. */
-    private fun sample(frame: PoseFrame) {
+    private fun sample(frame: PoseFrame, seen: Boolean) {
         val due = nextSampleMs
         // Half a millisecond of slack, because frame times are whole milliseconds.
         if (due != null && frame.t < due - 0.5) return
-        val counts = state.status != SessionStatus.COUNTDOWN
+        val counts = state.status != SessionStatus.GET_READY
         if (due != null && frame.t - due > MAX_GAP_MS) {
             // Frames were missing. Tell the models so, instead of joining the two ends.
             val missed = ((frame.t - due) / STEP_MS).toInt().coerceAtMost(Contract.REC_WINDOW)
             for (i in missed downTo 1) {
-                step(Sample((frame.t - i * STEP_MS) / 1000, NO_WORLD, NO_VISIBILITY, false, !state.tilted, counts))
+                step(Sample((frame.t - i * STEP_MS) / 1000, NO_WORLD, NO_VISIBILITY, false, !state.tilted, counts), false)
             }
         }
         // Stay on the 15 Hz grid, unless we are just starting or the camera is slower than that.
@@ -187,20 +192,28 @@ class LiveSessionEngine(
                 !state.tilted,
                 counts,
             ),
+            seen,
         )
     }
 
-    private fun step(s: Sample) {
+    private fun step(s: Sample, seen: Boolean) {
         history.addLast(s)
         val keep = if (s.counts) HISTORY_S else LEAD_S
         while (history.first().tS < s.tS - keep) history.removeFirst()
-        if (!s.counts) return
+        if (!s.counts) {
+            // Walking in and sitting down end here: counting starts with the next sample.
+            if (ready.feed(s, seen)) {
+                sinceFrameMs = 0
+                state = state.copy(status = following())
+            }
+            return
+        }
         recWindow.push(recFeatures(s.world, s.vis, s.detected))
         val stable = decider.update(if (bodySeen()) models.recognize(recWindow.asFlat()) else null)
 
         val tracker = current
         if (tracker != null) {
-            tracker.feed(s, measurable = state.status == SessionStatus.TRACKING)?.let { onRep(tracker, it, s.tS) }
+            tracker.feed(s, measurable = state.status.following)?.let { onRep(tracker, it, s.tS) }
             if (state.status == SessionStatus.SET_COMPLETE) return
         }
         // Low confidence keeps the current exercise. Only another one, held for a while, replaces it.
@@ -215,7 +228,7 @@ class LiveSessionEngine(
     /** The recognizer names some exercise even for an empty picture, so only ask it about a visible body. */
     private fun bodySeen(): Boolean {
         val recent = history.takeLast(SEEN_STEPS)
-        return state.status == SessionStatus.TRACKING && recent.size == SEEN_STEPS &&
+        return state.status.following && recent.size == SEEN_STEPS &&
             recent.count { it.detected } >= SEEN_STEPS * SEEN_SHARE
     }
 
@@ -232,25 +245,67 @@ class LiveSessionEngine(
         tracker.breakOff()
         current = tracker
         guide = GuideBuilder(exercise)
-        state = state.copy(exercise = exercise, repCount = tracker.events.size)
+        val target = targetOf(exercise)
+        val extra = if (target == null) extraReason(exercise) else null
+        state = state.copy(
+            exercise = exercise, target = target, extra = extra,
+            otherSideText = if (extra == ExtraReason.OTHER_SIDE) otherSideText(exercise) else null,
+        )
+        showCount(tracker)
         for (s in history) {
-            if (s.tS <= from || tracker.feed(s) == null) continue
-            state = state.copy(repCount = tracker.events.size)
-            if (tracker.events.size >= plan.repsPerSet) {
-                completeSet()
-                return
-            }
+            if (s.tS <= from) continue
+            val event = tracker.feed(s) ?: continue
+            if (countRep(tracker, event)) return
         }
+    }
+
+    /** The set this exercise counts towards now. Null: count it without a target. */
+    private fun targetOf(exercise: Exercise): SetTarget? =
+        planned.firstOrNull { it.accepts(exercise) && it.open }?.let(::nextSet)
+
+    private val PlannedExercise.open: Boolean get() = done.getValue(id) < sets
+    private fun nextSet(p: PlannedExercise) = SetTarget(p, done.getValue(p.id) + 1)
+
+    private fun extraReason(exercise: Exercise): ExtraReason = when {
+        planned.isEmpty() -> ExtraReason.NO_PLAN
+        plannedForOtherSide(exercise) != null -> ExtraReason.OTHER_SIDE
+        planned.any { it.accepts(exercise) } -> ExtraReason.SETS_DONE
+        else -> ExtraReason.NOT_PLANNED
+    }
+
+    private fun plannedForOtherSide(exercise: Exercise): PlannedExercise? =
+        planned.firstOrNull { it.open && it.exerciseName == exercise.name && it.side != null && it.side != exercise.side }
+
+    private fun otherSideText(exercise: Exercise): String? = plannedForOtherSide(exercise)?.let {
+        formatCue("wrong_side", bundle.cueText, mapOf("assigned" to "${it.exerciseName}, ${it.side}"))
+    }
+
+    /** Only complete reps count and turn on the overlay. Returns true if this one finished the set. */
+    private fun countRep(tracker: ExerciseTracker, event: RepEvent): Boolean {
+        if (!event.completeReturn) return false
+        unlocked += tracker.exercise.id
+        showCount(tracker)
+        val target = state.target
+        if (target == null || tracker.completeReps < target.reps) return false
+        completeSet(target)
+        return true
+    }
+
+    private fun showCount(tracker: ExerciseTracker) {
+        state = state.copy(
+            repCount = tracker.completeReps,
+            status = if (state.status.following) following() else state.status,
+        )
     }
 
     private fun onRep(tracker: ExerciseTracker, event: RepEvent, tS: Double) {
         val exercise = tracker.exercise
         // The counter ends a rep while the limb is still coming back, so a completed return can look
-        // incomplete at that moment. Trust the cue only if the next rep started without a return.
-        val candidates = repCues(event, exercise.id, bundle.policy)
-            .filterNot { it == "incomplete_return" && event.completeReturn }
-            .filter { tracker.startKnown } // range and timing are both measured from the start
-        val id = arbiter.pick(tS, candidates)
+        // incomplete at that moment. Use the tip exactly when the rep isn't counted.
+        val candidates = repCues(event, exercise.id, bundle.policy) - "incomplete_return" +
+            if (event.completeReturn) emptyList() else listOf("incomplete_return")
+        // Return, range and timing are all measured from the start.
+        val id = if (tracker.startKnown) arbiter.pick(tS, candidates) else null
         if (id != null) {
             tracker.cues.merge(id, 1, Int::plus)
             cueShownAt = (tS * 1000).toLong()
@@ -260,8 +315,7 @@ class LiveSessionEngine(
                 cueSerial = state.cueSerial + 1,
             )
         }
-        state = state.copy(repCount = tracker.events.size)
-        if (tracker.events.size >= plan.repsPerSet) completeSet()
+        countRep(tracker, event)
     }
 
     private fun cueDetail(id: String, event: RepEvent, exercise: Exercise): String {
@@ -280,11 +334,17 @@ class LiveSessionEngine(
         val tracker = current
         val lost = state.status == SessionStatus.LOST_BODY
         val measuring = tracker != null && seen && !lost && !state.tilted
-        val angle = if (measuring) tracker!!.displayAngle else null
-        state = state.copy(angle = angle, typicalRange = tracker?.typicalRange)
+        // Built from the start, because it learns from the first rep how the limb bends.
+        val figure = if (measuring) guide?.build(pose, tracker!!) else null
+        if (tracker == null || tracker.exercise.id !in unlocked) {
+            overlay = OverlayFrame(null)
+            return
+        }
+        val angle = if (measuring) tracker.displayAngle else null
+        state = state.copy(angle = angle, typicalRange = tracker.typicalRange, needsStart = tracker.needsStart)
         overlay = OverlayFrame(
             pose,
-            guide = if (measuring) guide?.build(pose, tracker!!) else null,
+            guide = figure,
             problemJoint = state.activeCue?.joint,
             angle = angle,
             dimmed = lost,
@@ -311,44 +371,47 @@ class LiveSessionEngine(
         decider.reset()
         otherSteps = 0
         nextSampleMs = null
+        ready.reset()
         unseenSince = null
         goodSince = null
-        state = state.copy(angle = null, typicalRange = null, needsLight = false)
+        state = state.copy(angle = null, typicalRange = null, needsStart = false, needsLight = false)
         overlay = OverlayFrame(null)
     }
 
-    private fun completeSet() {
+    /** Other exercises that were started stay open, and go on when the patient returns to them. */
+    private fun completeSet(target: SetTarget) {
+        val tracker = current ?: return
         stopMeasuring()
-        saveSet()
-        setsCompleted++
-        remainingMs = if (state.setIndex + 1 < plan.sets) plan.restSec * 1000L else FINAL_HOLD_MS
-        state = state.copy(status = SessionStatus.SET_COMPLETE, secondsLeft = seconds(remainingMs))
-    }
-
-    private fun saveSet() {
-        trackers.values.filter { it.events.isNotEmpty() }.forEach { finished += it.result(state.setIndex) }
-        trackers.clear()
+        val item = target.planned
+        finished += tracker.result(target)
+        trackers.remove(tracker.exercise.id)
         current = null
         guide = null
+        done[item.id] = target.set
+        // The same exercise again if it has sets left, otherwise the next one in the plan.
+        val next = (if (item.open) item else planned.firstOrNull { it.open })?.let(::nextSet)
+        remainingMs = if (next != null) item.restSec * 1000L else FINAL_HOLD_MS
+        state = state.copy(status = SessionStatus.SET_COMPLETE, next = next, secondsLeft = seconds(remainingMs))
     }
 
-    /** End the rest now: go to the next set, or finish after the last one. */
+    /** End the rest now: go to the next set, or finish after the last planned one. */
     @Synchronized
     fun finishRest() {
         if (state.status != SessionStatus.SET_COMPLETE) return
-        if (state.setIndex + 1 < plan.sets) {
-            // The recognizer decides again: the next set may be another exercise.
-            state = state.copy(setIndex = state.setIndex + 1, repCount = 0, exercise = null)
-            beginCountdown()
+        if (state.next != null) {
+            // The recognizer decides again: the patient may do another exercise than the planned one.
+            state = state.copy(
+                repCount = 0, exercise = null, target = null, extra = null, otherSideText = null, next = null,
+            )
+            getReady()
         } else {
-            state = state.copy(status = SessionStatus.DONE, secondsLeft = 0)
+            finish()
         }
     }
 
-    private fun beginCountdown() {
-        remainingMs = COUNTDOWN_MS
+    private fun getReady() {
         smoother.reset()
-        state = state.copy(status = SessionStatus.COUNTDOWN, secondsLeft = seconds(COUNTDOWN_MS))
+        state = state.copy(status = SessionStatus.GET_READY, secondsLeft = 0)
     }
 
     @Synchronized
@@ -360,14 +423,14 @@ class LiveSessionEngine(
         state = state.copy(status = SessionStatus.PAUSED)
     }
 
-    /** Back to the rest timer if paused there, otherwise count in again so the patient can step back. */
+    /** Back to the rest timer if paused there, otherwise wait until the patient has settled again. */
     @Synchronized
     fun resume() {
         if (state.status != SessionStatus.PAUSED) return
         if (pausedFrom == SessionStatus.SET_COMPLETE) {
             state = state.copy(status = SessionStatus.SET_COMPLETE)
         } else {
-            beginCountdown()
+            getReady()
         }
         pausedFrom = null
     }
@@ -377,8 +440,14 @@ class LiveSessionEngine(
     fun end() {
         if (state.status == SessionStatus.DONE) return
         stopMeasuring()
-        saveSet() // adds nothing if the set was already saved
-        state = state.copy(status = SessionStatus.DONE)
+        finish()
+    }
+
+    /** Keep what is still open as well: extras, and sets that didn't reach their target. */
+    private fun finish() {
+        trackers.values.filter { it.events.isNotEmpty() }.forEach { finished += it.result(targetOf(it.exercise)) }
+        trackers.clear()
+        state = state.copy(status = SessionStatus.DONE, secondsLeft = 0)
     }
 
     /** Forget frame timing and smoothing, for example after switching camera. */
@@ -399,7 +468,7 @@ class LiveSessionEngine(
     }
 
     @Synchronized
-    fun result() = SessionResult(setsCompleted == plan.sets, plan.repsPerSet, finished.toList())
+    fun result() = SessionResult(completed = planned.none { it.open }, sets = finished.toList())
 
     private fun updateLightHint(frame: PoseFrame) {
         if (frame.landmarks.isEmpty()) {
@@ -420,8 +489,6 @@ class LiveSessionEngine(
     private fun seconds(ms: Long): Int = ceil(ms / 1000.0).toInt()
 
     companion object {
-        const val COUNTDOWN_MS = 3000L
-
         /** How long the last set's result stays up before the session ends by itself. */
         const val FINAL_HOLD_MS = 5000L
 
@@ -429,7 +496,7 @@ class LiveSessionEngine(
         const val CUE_MS = 4000L
         private const val HISTORY_S = 20.0
 
-        /** End of the countdown that is kept, to see whether the patient was at rest. */
+        /** Kept from before the patient was ready, to see whether they were at rest. */
         const val LEAD_S = 1.2
 
         /** A body must be found in most of the last 2 s before the recognizer is trusted. */

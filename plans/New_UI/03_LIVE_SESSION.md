@@ -1,6 +1,6 @@
 # 03: Live session
 
-**Status:** planning, not started · **Steps:** 5 (sequence and counting), 6 (recognition), 7 (screen) · **Depends on:** [01](01_AUDIT_AND_DESIGN_SYSTEM.md), [02](02_SCREENS_AND_NAVIGATION.md) §2, [04](04_LOCAL_DATA.md)
+**Status:** step 5 built, device test open; steps 6 and 7 not started · **Steps:** 5 (sequence and counting), 6 (recognition), 7 (screen) · **Depends on:** [01](01_AUDIT_AND_DESIGN_SYSTEM.md), [02](02_SCREENS_AND_NAVIGATION.md) §2, [04](04_LOCAL_DATA.md)
 
 Required sequence:
 
@@ -71,7 +71,7 @@ The patient taps Start at the phone, walks back and sits or lies down. So the ap
 - **Guide:** the patient's own body in translucent white, with the working limb where a typical rep ends (`GuideBuilder`), or the wrist's circle for the pendulum. It comes from the detected exercise and this patient's start position, so it isn't an animation.
 - **Joint to fix:** amber, only while a tip is shown.
 
-If the start position wasn't captured, only the skeleton unlocks, and the panel says "Hold still in your starting position to see the guide". The engine then needs a way to learn the position later: 1.5 s of stillness while the counter is between reps sets the tracker's rest value and lets the next movement set the direction. Keep this in `ExerciseTracker`. Don't touch `RepCounter`.
+If the start position wasn't captured, only the skeleton unlocks, and the panel says "Hold still in your starting position to see the guide". The tracker learns the position later: 3 s of stillness sets its rest value and the next movement sets the direction ([why 3 s](steps/STEP_05_LIVE_SEQUENCE.md)). Keep this in `ExerciseTracker`. Don't touch `RepCounter`.
 
 ### 2.4 Counting rules
 
@@ -90,7 +90,7 @@ The Python reference and golden tests include incomplete events, so the filter b
 
 - The **recognizer** decides which exercise is being done. The plan only supplies its target. It never overrides the model.
 - A planned exercise shows "3 of 12 reps" and "Set 2 of 3".
-- A supported exercise that isn't planned, or whose sets are done, shows "Not in today's plan", counts upward without a target, and is saved as an extra.
+- A supported exercise that isn't planned shows "Not in today's plan", and one whose sets are done shows "Planned sets done". Both count upward without a target, and are saved as extras.
 - If an item is for one side only, the other side is a different exercise. Show the existing cue text "This looks like the other side. Your plan says …".
 - If the exercise switches mid-set, each keeps its own count, as now.
 - The session is complete when all planned sets are done. Without a plan it runs until End session.
@@ -173,11 +173,11 @@ In the reference, the grey area (`#2B3437`, labelled "Live camera feed") fills t
 ## 5. Accepted when
 
 **Step 5**
-- [ ] For all 16 exercises, the replay tests show the phases in the required order, and `pose` and `guide` are null in every frame before the first completed rep.
-- [ ] 4 reps are still counted for each of the 16 clips. No rep comes from walking or sitting down (new synthetic clip: walk in, sit, then exercise).
-- [ ] An incomplete rep neither counts nor unlocks the overlay.
+- [x] For all 16 exercises, the replay tests show the phases in the required order, and `pose` and `guide` are null in every frame before the first completed rep.
+- [x] 4 reps are still counted for each of the 16 clips. No rep comes from walking or sitting down (new synthetic clip: walk in, sit, then exercise).
+- [x] An incomplete rep neither counts nor unlocks the overlay.
 - [ ] Start from Today opens the camera directly, with today's remaining planned sets.
-- [ ] A session with three planned exercises, one extra and one single-side item done on the wrong side ends with the right count and target for each.
+- [x] A session with three planned exercises, one extra and one single-side item done on the wrong side ends with the right count and target for each.
 
 **Step 6**
 - [ ] Unit tests for every gate, with the 16 clips all accepted.

@@ -49,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -63,6 +64,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.rehablens.app.R
 import com.rehablens.app.RehabLensApp
+import com.rehablens.app.data.AppContainer
 import com.rehablens.app.design.AppDialog
 import com.rehablens.app.design.LiveColors
 import com.rehablens.app.design.LiveType
@@ -77,14 +79,14 @@ import com.rehablens.core.live.SessionPlan
 import com.rehablens.core.live.SessionResult
 import com.rehablens.core.live.SessionStatus
 import com.rehablens.core.live.parseRecording
+import com.rehablens.core.program.sessionPlan
 import com.rehablens.ml.OnDeviceModels
+import java.time.LocalDate
 import java.util.Locale
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
-
-/** The recording protocol of our dataset: 4 reps, once. Step 5 uses the patient's plan instead. */
-private val DEFAULT_PLAN = SessionPlan(repsPerSet = 4, sets = 1, restSec = 30)
 
 class LiveSessionActivity : ComponentActivity() {
     private var hasCamera by mutableStateOf(false)
@@ -109,8 +111,11 @@ class LiveSessionActivity : ComponentActivity() {
                 val loaded by produceState<Result<Loaded>?>(null) {
                     value = withContext(Dispatchers.IO) {
                         runCatching {
+                            val container = (application as RehabLensApp).container
+                            val bundle = container.bundle()
                             Loaded(
-                                (application as RehabLensApp).container.bundle(),
+                                bundle,
+                                container.todaysPlan(bundle),
                                 recordingName?.let { name ->
                                     parseRecording(assets.open(name).bufferedReader().use { it.readText() })
                                 },
@@ -128,7 +133,7 @@ class LiveSessionActivity : ComponentActivity() {
                     )
                     session == null -> Box(Modifier.fillMaxSize().background(LiveColors.bg))
                     session.recording != null || hasCamera ->
-                        Session(session.bundle, session.recording, settings, onClose = ::finish)
+                        Session(session.bundle, session.plan, session.recording, settings, onClose = ::finish)
                     askedForCamera -> MessagePane(
                         stringResource(R.string.session_camera_title), stringResource(R.string.session_camera_text),
                         stringResource(R.string.session_open_settings),
@@ -151,7 +156,14 @@ class LiveSessionActivity : ComponentActivity() {
     private fun cameraGranted() =
         ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
 
-    private class Loaded(val bundle: MvpBundle, val recording: PoseRecording?)
+    /** Today's planned exercises, with the sets that earlier sessions already did. */
+    private suspend fun AppContainer.todaysPlan(bundle: MvpBundle): SessionPlan {
+        refreshStarterPlan()
+        val today = LocalDate.now()
+        return sessionPlan(today, program.plan.first(), sessions.sessions(today, today).first(), bundle.catalog)
+    }
+
+    private class Loaded(val bundle: MvpBundle, val plan: SessionPlan, val recording: PoseRecording?)
 
     companion object {
         /** Asset name of a synthetic recording. Only debug builds contain any. */
@@ -160,7 +172,13 @@ class LiveSessionActivity : ComponentActivity() {
 }
 
 @Composable
-private fun Session(bundle: MvpBundle, recording: PoseRecording?, settings: SessionSettings, onClose: () -> Unit) {
+private fun Session(
+    bundle: MvpBundle,
+    plan: SessionPlan,
+    recording: PoseRecording?,
+    settings: SessionSettings,
+    onClose: () -> Unit,
+) {
     val context = LocalContext.current
     val view = LocalView.current
     val owner = LocalLifecycleOwner.current
@@ -170,7 +188,7 @@ private fun Session(bundle: MvpBundle, recording: PoseRecording?, settings: Sess
                 val app = context.applicationContext as Application
                 // The trained models can't be judged on a synthetic body, so replays use a script instead.
                 val models = if (recording != null) ScriptedModels(recording.exerciseId) else OnDeviceModels(app)
-                LiveSessionViewModel(app, bundle, models, DEFAULT_PLAN)
+                LiveSessionViewModel(app, bundle, models, plan)
             }
         },
     )
@@ -343,16 +361,32 @@ internal fun SummaryPane(result: SessionResult, cueText: Map<String, String>, er
             }
             for (set in result.sets) {
                 val side = stringResource(if (set.side == "left") R.string.session_left else R.string.session_right)
+                val place = if (set.targetReps != null) {
+                    stringResource(R.string.session_summary_set, set.setIndex + 1)
+                } else {
+                    stringResource(R.string.session_summary_extra)
+                }
                 Text(
-                    stringResource(R.string.session_summary_set, set.setIndex + 1) + " · ${set.exerciseName}, $side",
+                    "$place · ${set.exerciseName}, $side",
                     style = LiveType.cue, modifier = Modifier.padding(top = 24.dp),
                 )
                 val lines = listOfNotNull(
-                    stringResource(R.string.session_summary_count, set.reps.size, set.counterStatus),
-                    stringResource(
-                        R.string.session_summary_time,
-                        set.reps.joinToString(", ") { String.format(Locale.US, "%.1f", it.durationS) },
-                    ),
+                    set.targetReps.let { target ->
+                        if (target == null) {
+                            stringResource(R.string.session_summary_count, set.reps.size, set.counterStatus)
+                        } else {
+                            stringResource(R.string.session_summary_count_of, set.reps.size, target, set.counterStatus)
+                        }
+                    },
+                    set.incompleteReps.takeIf { it > 0 }?.let {
+                        pluralStringResource(R.plurals.session_summary_incomplete, it, it)
+                    },
+                    set.reps.takeIf { it.isNotEmpty() }?.let { reps ->
+                        stringResource(
+                            R.string.session_summary_time,
+                            reps.joinToString(", ") { String.format(Locale.US, "%.1f", it.durationS) },
+                        )
+                    },
                     set.reps.mapNotNull { it.rangeDeg }.takeIf { it.isNotEmpty() }?.let { r ->
                         stringResource(R.string.session_summary_range, r.joinToString(", ") { "${it.roundToInt()}°" })
                     },

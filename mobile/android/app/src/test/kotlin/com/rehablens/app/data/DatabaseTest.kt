@@ -277,7 +277,7 @@ class DatabaseTest {
             0, exerciseId, "Shoulder flexion", "left", "Experimental",
             listOf(RepResult(2.0, 80.0), RepResult(3.0)), mapOf("too_fast" to 1),
         )
-        val result = SessionResult(false, 4, listOf(set, set.copy(setIndex = 1)))
+        val result = SessionResult(false, listOf(set, set.copy(setIndex = 1)), repsPerSet = 4)
         return folder.root.resolve(name).apply {
             writeText(Json.encodeToString(SessionResult.serializer(), result))
         }
