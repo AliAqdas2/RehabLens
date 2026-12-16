@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -76,6 +77,7 @@ fun LiveScreen(
     onFront: (Boolean) -> Unit,
     onDebug: (Boolean) -> Unit,
     onInfo: () -> Unit,
+    onSession: () -> Unit,
 ) {
     val snap by pipeline.ui.collectAsStateWithLifecycle()
     val landmarks by pipeline.lastLandmarks.collectAsStateWithLifecycle()
@@ -139,6 +141,9 @@ fun LiveScreen(
                 .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            Button(onClick = onSession, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.session_start))
+            }
             ExerciseCard(snap)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 AngleCard(snap, tilted, Modifier.weight(1.4f))

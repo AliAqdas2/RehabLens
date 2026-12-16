@@ -4,6 +4,7 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("io.github.takahirom.roborazzi")
 }
 
 val bundleSrc = rootProject.projectDir.resolve("../../artifacts/final_mp_v1")
@@ -81,6 +82,7 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             // 64-bit only: arm64 phones and x86_64 emulators. All native libs here are 16 KB-aligned.
             abiFilters += listOf("arm64-v8a", "x86_64")
@@ -109,6 +111,15 @@ android {
     buildFeatures {
         compose = true
     }
+    // Synthetic replay recordings: debug builds and tests only.
+    sourceSets.getByName("debug").assets.srcDir(rootProject.file("replay"))
+    sourceSets.getByName("androidTest").assets.srcDir(bundleSrc.resolve("golden"))
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            all { it.systemProperty("robolectric.graphicsMode", "NATIVE") }
+        }
+    }
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
         // Keep .so files uncompressed so AGP page-aligns them (16 KB) and Android loads them in place.
@@ -123,6 +134,7 @@ tasks.named("preBuild").configure {
 dependencies {
     implementation(project(":core"))
     implementation(project(":ml"))
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
     val composeBom = platform("androidx.compose:compose-bom:2024.10.01")
     implementation(composeBom)
     implementation("androidx.compose.ui:ui")
@@ -138,4 +150,18 @@ dependencies {
     implementation("androidx.camera:camera-core:1.4.1")
     implementation("com.google.guava:guava:33.3.1-android")
     implementation("androidx.concurrent:concurrent-futures:1.2.0")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("androidx.test.ext:junit:1.2.1")
+    testImplementation(composeBom)
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.32.2")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.32.2")
+}
+
+roborazzi {
+    outputDir.set(file("src/test/snapshots"))
 }

@@ -97,7 +97,7 @@ class AnalysisPipeline(
     }
 }
 
-private fun ImageProxy.toUprightBitmap(): Bitmap {
+internal fun ImageProxy.toUprightBitmap(): Bitmap {
     val plane = planes[0]
     val buffer = plane.buffer
     buffer.rewind()

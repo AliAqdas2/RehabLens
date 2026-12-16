@@ -1,6 +1,7 @@
 package com.rehablens.app
 
 import android.Manifest
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -25,6 +26,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.rehablens.app.bundle.installBundleFromAssets
+import com.rehablens.app.live.LiveSessionActivity
 import com.rehablens.app.session.AnalysisPipeline
 import com.rehablens.app.ui.LiveScreen
 
@@ -59,6 +61,7 @@ class MainActivity : ComponentActivity() {
                             onFront = { front = it },
                             onDebug = { debug = it },
                             onInfo = { info = true },
+                            onSession = { startActivity(Intent(this, LiveSessionActivity::class.java)) },
                         )
                         if (info) InfoDialog { info = false }
                     }
