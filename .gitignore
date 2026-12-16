@@ -11,6 +11,10 @@ credentials.json
 *.jks
 *.p8
 
+raza-commit.sh
+Shahmeer-commit.sh
+commit-rules.md
+
 # --- Confidential datasets & media ---
 # Canonical download / extract locations (anchored to repo root where possible)
 /datasets/
@@ -199,6 +203,7 @@ ios/Pods/
 
 # --- Native Android MVP (mobile/android) ---
 mobile/android/.gradle/
+mobile/android/.kotlin/
 mobile/android/**/build/
 mobile/android/local.properties
 mobile/android/app/src/main/assets/final_mp_v1/
