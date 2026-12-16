@@ -6,8 +6,10 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.rehablens.app.live.LiveSessionActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -27,9 +29,14 @@ class NavigationTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
 
-    private fun waitForToday() = compose.waitUntil(20_000) {
-        compose.onAllNodesWithText("Start session").fetchSemanticsNodes().isNotEmpty()
+    /** Screens load their data in the background, which Compose doesn't wait for. */
+    private fun waitFor(text: String) = compose.waitUntil(20_000) {
+        compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
     }
+
+    private fun topOf(text: String) = compose.onNodeWithText(text).fetchSemanticsNode().positionInRoot.y
+
+    private fun waitForToday() = waitFor("Start session")
 
     @Test
     fun theAppOpensOnTodayWithoutAskingForTheCamera() {
@@ -48,7 +55,7 @@ class NavigationTest {
     @Test
     fun tabsSwitchAndBackLeadsToToday() {
         waitForToday()
-        for (tab in listOf("Exercises", "Progress", "Care team")) {
+        for (tab in listOf("Progress", "Care team")) {
             compose.onAllNodesWithText(tab)[0].performClick()
             compose.onNodeWithText("This screen isn’t ready yet.", substring = true).assertIsDisplayed()
             compose.onNodeWithText("Start session").assertDoesNotExist()
@@ -58,6 +65,32 @@ class NavigationTest {
         compose.onNodeWithText("Today").assertIsSelected()
         // From here Back is left to Android, which closes the app.
         assertFalse(compose.activity.onBackPressedDispatcher.hasEnabledCallbacks())
+    }
+
+    @Test
+    fun anExerciseOpensFromTodayAndFromTheListAndBackReturns() {
+        waitForToday()
+        compose.onNodeWithText("Knee bend no support").performClick()
+        waitFor("How to do it")
+        compose.onNodeWithText("How to do it").assertIsDisplayed()
+        compose.onNodeWithText("Progress").assertDoesNotExist() // no tabs here
+        compose.onNodeWithContentDescription("Back").performClick()
+        waitForToday()
+
+        compose.onNodeWithText("Exercises").performClick()
+        waitFor("Circular pendulum")
+        compose.onNodeWithText("Circular pendulum").performScrollTo()
+        val scrolledTo = topOf("Circular pendulum")
+        compose.onNodeWithText("Circular pendulum").performClick()
+        waitFor("How to do it")
+        compose.onNodeWithText("How to do it").assertIsDisplayed()
+        compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        waitFor("Circular pendulum")
+        assertEquals(scrolledTo, topOf("Circular pendulum")) // where the patient left it
+        compose.onNodeWithText("Care team").assertIsDisplayed() // the list again, with its tabs
+        compose.onNodeWithText("How to do it").assertDoesNotExist()
+        compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        waitForToday()
     }
 
     @Test

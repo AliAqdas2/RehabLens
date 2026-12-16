@@ -2,6 +2,7 @@ package com.rehablens.app
 
 import android.content.Intent
 import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -11,8 +12,10 @@ import androidx.annotation.StringRes
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Text
@@ -30,18 +33,22 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.rehablens.app.data.AppContainer
 import com.rehablens.app.design.BottomTabs
 import com.rehablens.app.design.RehabTheme
+import com.rehablens.app.design.ScreenTitle
 import com.rehablens.app.design.Tab
+import com.rehablens.app.exercises.ExerciseScreen
+import com.rehablens.app.exercises.ExercisesScreen
+import com.rehablens.app.exercises.ExercisesViewModel
 import com.rehablens.app.live.LiveSessionActivity
-import com.rehablens.app.today.Title
 import com.rehablens.app.today.TodayScreen
 import com.rehablens.app.today.TodayViewModel
 
-/** The four tabs. The camera and the models only run in [LiveSessionActivity]. */
+private const val EXERCISE = "exercise"
+
+/** Everything except the live session. The camera and the models only run in [LiveSessionActivity]. */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -50,49 +57,69 @@ class MainActivity : ComponentActivity() {
         val container = (application as RehabLensApp).container
         setContent {
             RehabTheme {
-                Tabs(container, onStart = { startActivity(Intent(this, LiveSessionActivity::class.java)) })
+                Screens(container, onStart = { startActivity(Intent(this, LiveSessionActivity::class.java)) })
             }
         }
     }
 }
 
 @Composable
-private fun Tabs(container: AppContainer, onStart: () -> Unit) {
+private fun Screens(container: AppContainer, onStart: () -> Unit) {
     val nav = rememberNavController()
-    val entry by nav.currentBackStackEntryAsState()
-    val selected = Tab.entries.find { it.name == entry?.destination?.route } ?: Tab.TODAY
-    Column(Modifier.fillMaxSize().background(RehabTheme.colors.background)) {
-        NavHost(
-            nav, startDestination = Tab.TODAY.name, modifier = Modifier.weight(1f).statusBarsPadding(),
-            enterTransition = { EnterTransition.None }, exitTransition = { ExitTransition.None },
-        ) {
-            composable(Tab.TODAY.name) {
-                val vm = viewModel<TodayViewModel>(
-                    factory = viewModelFactory { initializer { TodayViewModel(container) } },
-                )
-                val state by vm.state.collectAsStateWithLifecycle()
-                LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.onResume() }
-                TodayScreen(state, onStart)
-            }
-            composable(Tab.EXERCISES.name) { NotReady(Tab.EXERCISES, R.string.exercises_soon) } // step 4
-            composable(Tab.PROGRESS.name) { NotReady(Tab.PROGRESS, R.string.progress_soon) } // step 9
-            composable(Tab.CARE_TEAM.name) { NotReady(Tab.CARE_TEAM, R.string.care_team_soon) } // step 10
+    val openExercise = { name: String -> nav.navigate("$EXERCISE/${Uri.encode(name)}") { launchSingleTop = true } }
+    val openTab = { tab: Tab ->
+        nav.navigate(tab.name) {
+            // Today always stays at the bottom, so Back leads there from any other tab.
+            popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
         }
-        BottomTabs(selected, onSelect = { tab ->
-            nav.navigate(tab.name) {
-                // Today always stays at the bottom, so Back leads there from any other tab.
-                popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                launchSingleTop = true
-                restoreState = true
+    }
+    NavHost(
+        nav, startDestination = Tab.TODAY.name,
+        modifier = Modifier.fillMaxSize().background(RehabTheme.colors.background).statusBarsPadding(),
+        enterTransition = { EnterTransition.None }, exitTransition = { ExitTransition.None },
+    ) {
+        // The tabs belong to the four main screens. Outside of them, opening a screen without tabs would
+        // resize the list that is being left, and it would forget how far it was scrolled.
+        fun tab(tab: Tab, content: @Composable () -> Unit) = composable(tab.name) {
+            Column(Modifier.fillMaxSize()) {
+                Box(Modifier.weight(1f)) { content() }
+                BottomTabs(tab, openTab)
             }
-        })
+        }
+        tab(Tab.TODAY) {
+            val vm = viewModel<TodayViewModel>(
+                factory = viewModelFactory { initializer { TodayViewModel(container) } },
+            )
+            val state by vm.state.collectAsStateWithLifecycle()
+            LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.onResume() }
+            TodayScreen(state, onStart, openExercise)
+        }
+        tab(Tab.EXERCISES) {
+            val state by exercises(container).state.collectAsStateWithLifecycle()
+            ExercisesScreen(state, openExercise)
+        }
+        tab(Tab.PROGRESS) { NotReady(Tab.PROGRESS, R.string.progress_soon) } // step 9
+        tab(Tab.CARE_TEAM) { NotReady(Tab.CARE_TEAM, R.string.care_team_soon) } // step 10
+        composable("$EXERCISE/{name}") { entry ->
+            val state by exercises(container).state.collectAsStateWithLifecycle()
+            ExerciseScreen(
+                state, entry.arguments?.getString("name").orEmpty(), onBack = { nav.popBackStack() },
+                modifier = Modifier.navigationBarsPadding(),
+            )
+        }
     }
 }
+
+@Composable
+private fun exercises(container: AppContainer): ExercisesViewModel =
+    viewModel(factory = viewModelFactory { initializer { ExercisesViewModel(container) } })
 
 @Composable
 private fun NotReady(tab: Tab, @StringRes text: Int) {
     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 16.dp)) {
-        Title(stringResource(tab.label))
+        ScreenTitle(stringResource(tab.label))
         Text(stringResource(text), style = RehabTheme.type.body)
     }
 }

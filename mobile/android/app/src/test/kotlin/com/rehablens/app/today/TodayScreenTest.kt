@@ -52,6 +52,7 @@ class TodayScreenTest(private val size: String, private val fontScale: Float) {
         PlanItem("c", "Shoulder flexion", null, 1, 1, 0, weekdays),
     )
     private var starts = 0
+    private val opened = mutableListOf<String>()
 
     private fun sets(item: PlanItem, exerciseId: String, n: Int) = List(n) { i ->
         SetRecord("${item.id}$i", item.id, exerciseId, i, item.reps, 0, 0, 1, List(item.reps) { RepRecord(2.0) }, emptyMap())
@@ -74,7 +75,7 @@ class TodayScreenTest(private val size: String, private val fontScale: Float) {
         compose.setContent {
             RehabTheme {
                 Column(Modifier.fillMaxSize().background(RehabTheme.colors.background).padding(top = 24.dp)) {
-                    TodayScreen(state, { starts++ }, Modifier.weight(1f))
+                    TodayScreen(state, { starts++ }, { opened += it }, Modifier.weight(1f))
                     BottomTabs(Tab.TODAY, {})
                 }
             }
@@ -96,6 +97,8 @@ class TodayScreenTest(private val size: String, private val fontScale: Float) {
         for (item in starter) compose.onNodeWithText(item.exerciseName, substring = true).assertExists()
         compose.onNodeWithText("Starter plan. Not prescribed by a physiotherapist.").assertIsDisplayed()
         compose.onNodeWithText("This week").assertDoesNotExist()
+        compose.onNodeWithText("Shoulder flexion").performClick()
+        assertEquals(listOf("Shoulder flexion"), opened)
     }
 
     @Test

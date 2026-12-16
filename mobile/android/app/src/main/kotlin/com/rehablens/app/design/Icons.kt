@@ -14,6 +14,7 @@ internal object Icons {
     val Exercises = line("Exercises", "M4 6h12M4 10h12M4 14h8")
     val Progress = line("Progress", "M3 15l4-5 3 3 6-8")
     val CareTeam = line("CareTeam", "M7 7a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M4 17c1-4 11-4 12 0")
+    val Back = line("Back", "M12 4l-6 6 6 6")
 
     private fun line(name: String, path: String) =
         ImageVector.Builder(name, 20.dp, 20.dp, 20f, 20f).addPath(

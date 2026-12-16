@@ -2,10 +2,7 @@ package com.rehablens.app.today
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -14,17 +11,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.rehablens.app.R
 import com.rehablens.app.design.DayMark
 import com.rehablens.app.design.Divider
+import com.rehablens.app.design.FilesError
 import com.rehablens.app.design.ListRow
 import com.rehablens.app.design.PrimaryButton
 import com.rehablens.app.design.RehabTheme
+import com.rehablens.app.design.ScreenTitle
 import com.rehablens.app.design.SecondaryButton
+import com.rehablens.app.design.Section
 import com.rehablens.app.design.WeekDots
+import com.rehablens.app.exercises.dose
+import com.rehablens.app.exercises.postureName
+import com.rehablens.app.exercises.sideName
 import com.rehablens.core.program.DayStatus
 import com.rehablens.core.program.TodayItem
 import com.rehablens.core.program.TodayOverview
@@ -35,26 +36,33 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 @Composable
-fun TodayScreen(state: TodayState, onStart: () -> Unit, modifier: Modifier = Modifier) {
+fun TodayScreen(
+    state: TodayState,
+    onStart: () -> Unit,
+    onExercise: (name: String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     when (state) {
         TodayState.Loading -> {}
-        TodayState.Failed -> Column(modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 16.dp)) {
-            Title(stringResource(R.string.today_error))
-            Text(stringResource(R.string.today_error_text), style = RehabTheme.type.body)
-        }
-        is TodayState.Ready -> Today(state.today, onStart, modifier)
+        TodayState.Failed -> FilesError(modifier)
+        is TodayState.Ready -> Today(state.today, onStart, onExercise, modifier)
     }
 }
 
 @Composable
-private fun Today(today: TodayOverview, onStart: () -> Unit, modifier: Modifier) {
+private fun Today(
+    today: TodayOverview,
+    onStart: () -> Unit,
+    onExercise: (String) -> Unit,
+    modifier: Modifier,
+) {
     val type = RehabTheme.type
     Column(modifier.fillMaxSize()) {
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
         ) {
             Header(today)
-            for (item in today.items) ExerciseRow(item)
+            for (item in today.items) ExerciseRow(item) { onExercise(item.plan.exerciseName) }
             if (today.items.isNotEmpty()) Divider()
 
             val minutes = today.minutes?.let { pluralStringResource(R.plurals.today_minutes, it, it) }
@@ -91,7 +99,7 @@ private fun Header(today: TodayOverview) {
     val date = today.date.format(DateTimeFormatter.ofPattern("EEEE d MMM", locale))
     val week = today.programWeek?.let { (n, all) -> stringResource(R.string.today_program_week, n, all) }
     Text(listOfNotNull(date, week).joinToString(" · "), style = RehabTheme.type.secondary)
-    Title(
+    ScreenTitle(
         stringResource(
             when (today.status) {
                 TodayStatus.NO_PLAN -> R.string.today_title_none
@@ -120,41 +128,21 @@ private fun Header(today: TodayOverview) {
 }
 
 @Composable
-internal fun Title(text: String) =
-    Text(text, style = RehabTheme.type.screenTitle, modifier = Modifier.padding(vertical = 4.dp).semantics { heading() })
-
-@Composable
-private fun ExerciseRow(item: TodayItem) {
+private fun ExerciseRow(item: TodayItem, onClick: () -> Unit) {
     val plan = item.plan
-    val side = when (plan.side) {
-        "left" -> stringResource(R.string.session_left)
-        "right" -> stringResource(R.string.session_right)
-        else -> null
-    }
     val sets = pluralStringResource(R.plurals.sets, plan.sets, plan.sets)
     ListRow(
-        title = listOfNotNull(plan.exerciseName, side).joinToString(", "),
-        subtitle = stringResource(
-            R.string.today_sets_reps, sets, pluralStringResource(R.plurals.reps, plan.reps, plan.reps),
-        ),
-        modifier = Modifier.semantics(mergeDescendants = true) {},
+        title = listOfNotNull(plan.exerciseName, plan.side?.let { sideName(it) }).joinToString(", "),
+        subtitle = dose(plan),
+        onClick = onClick,
     ) {
         val progress = RehabTheme.type.label.copy(color = RehabTheme.colors.accentText)
         when {
             item.done -> Text(stringResource(R.string.today_item_done), style = progress)
             item.setsDone > 0 -> Text(stringResource(R.string.today_sets_progress, item.setsDone, sets), style = progress)
-            else -> Text(posture(item.posture), style = RehabTheme.type.secondary)
+            else -> Text(postureName(item.posture), style = RehabTheme.type.secondary)
         }
     }
-}
-
-/** The catalog's posture in the patient's words. */
-@Composable
-private fun posture(id: String) = when (id) {
-    "seated" -> stringResource(R.string.posture_seated)
-    "supine" -> stringResource(R.string.posture_supine)
-    "standing" -> stringResource(R.string.posture_standing)
-    else -> id
 }
 
 @Composable
@@ -172,15 +160,4 @@ private fun Week(week: WeekStatus) = Section(
             }
         },
     )
-}
-
-@Composable
-private fun Section(title: String, aside: String? = null, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.padding(top = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(title, style = RehabTheme.type.label)
-            aside?.let { Text(it, style = RehabTheme.type.secondary) }
-        }
-        content()
-    }
 }

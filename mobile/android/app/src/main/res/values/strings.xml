@@ -13,9 +13,32 @@
     <string name="day_today">today</string>
     <string name="day_planned">planned</string>
     <string name="day_rest">rest day</string>
-    <string name="exercises_soon">This screen isn’t ready yet. It will list the exercises RehabLens can count.</string>
     <string name="progress_soon">This screen isn’t ready yet. It will show your past sessions and how your movement changes.</string>
     <string name="care_team_soon">This screen isn’t ready yet. It will hold your physiotherapist’s details and the app’s settings.</string>
+    <string name="back">Back</string>
+    <!-- Exercises. Names and numbers come from the model bundle. -->
+    <string name="exercises_intro">RehabLens is trained on these exercises, for the left and the right side.</string>
+    <string name="exercise_counts">Counts your reps</string>
+    <string name="exercise_counts_knee">Counts your reps and measures your knee angle</string>
+    <string name="exercise_counts_leg">Counts your reps and measures how high you lift your leg</string>
+    <string name="exercise_counts_shoulder">Counts your reps and measures your shoulder angle</string>
+    <string name="exercise_measures">What RehabLens does</string>
+    <string name="exercise_no_angle">The angle isn’t shown, because it isn’t reliable enough for this exercise.</string>
+    <string name="exercise_experimental">Rep counts are experimental.</string>
+    <string name="exercise_phone">Placing your phone</string>
+    <string name="exercise_phone_arm">Prop your phone upright, 2 m away, so your whole body is in frame. Your whole arm has to stay visible.</string>
+    <string name="exercise_phone_leg">Prop your phone upright, 2 m away, so your whole body is in frame. Your whole leg has to stay visible.</string>
+    <string name="exercise_typical">Typical in our recordings</string>
+    <string name="exercise_typical_note">This is how people in our recordings moved. It is not a goal.</string>
+    <string name="exercise_movement">%1$d–%2$d° of movement</string>
+    <string name="exercise_seconds">%1$s s per rep</string>
+    <string name="exercise_plan">In your plan</string>
+    <string name="exercise_plan_none">Not in your plan.</string>
+    <string name="exercise_every_day">Every day</string>
+    <string name="exercise_last">Last time</string>
+    <string name="exercise_last_result">%1$s in %2$s</string>
+    <string name="exercise_how">How to do it</string>
+    <string name="exercise_how_text">RehabLens has no instructions for this exercise. Only do it if a physiotherapist has shown you how.</string>
     <!-- Today -->
     <string name="today_title">Today’s session</string>
     <string name="today_title_none">No plan for today</string>
@@ -37,8 +60,8 @@
     <string name="today_next">Next: %1$s, %2$s</string>
     <string name="today_note">Note from %1$s</string>
     <string name="today_note_unnamed">Note from your physiotherapist</string>
-    <string name="today_error">The app’s files can’t be read</string>
-    <string name="today_error_text">Install RehabLens again. If that doesn’t help, tell the team.</string>
+    <string name="files_error">The app’s files can’t be read</string>
+    <string name="files_error_text">Install RehabLens again. If that doesn’t help, tell the team.</string>
     <string name="posture_seated">Seated</string>
     <string name="posture_supine">Lying down</string>
     <string name="posture_standing">Standing</string>

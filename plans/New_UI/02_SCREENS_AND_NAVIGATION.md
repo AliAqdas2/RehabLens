@@ -1,6 +1,6 @@
 # 02: Screens and navigation
 
-**Status:** step 3 done, others not started · **Steps:** 3, 4, 8, 9, 10 · **Depends on:** [01](01_AUDIT_AND_DESIGN_SYSTEM.md) (design system), [04](04_LOCAL_DATA.md) (data)
+**Status:** steps 3 and 4 done, others not started · **Steps:** 3, 4, 8, 9, 10 · **Depends on:** [01](01_AUDIT_AND_DESIGN_SYSTEM.md) (design system), [04](04_LOCAL_DATA.md) (data)
 
 ## 1. Navigation
 
@@ -18,7 +18,7 @@ Care team ─► Edit details · Settings · About RehabLens
 - `LiveSessionActivity` stays a separate activity. It already owns the camera lifecycle, the dark window and keep-screen-on, and it keeps the camera out of the rest of the app.
 - Summary is shown at the end of `LiveSessionActivity`. "Done" finishes the activity and returns to Today, which refreshes from the database.
 - Back on a non-Today tab goes to Today. Back on Today leaves the app. Back in the live session asks "End session?" as now.
-- The four tabs appear only on the four top-level screens.
+- The four tabs appear only on the four top-level screens. They are part of those screens, not around the navigation: otherwise opening a detail resizes the list being left and loses its scroll position.
 
 **Code layout**
 
@@ -104,9 +104,9 @@ The catalog has **no instructions on how to perform the movement**. We must not 
 **Later, not in these steps:** the plan editor (side, sets, reps, weekdays, goal, the physiotherapist's instructions).
 
 **Accepted when (step 4)**
-- [ ] The list equals the catalog. A test compares them.
-- [ ] No degrees appear for IDs 10, 11, 12, 14, 15 and 16.
-- [ ] Nothing on these screens can change the plan.
+- [x] The list equals the catalog. A test compares them.
+- [x] No degrees appear for IDs 10, 11, 12, 14, 15 and 16.
+- [x] Nothing on these screens can change the plan.
 
 ## 4. Summary (step 8)
 

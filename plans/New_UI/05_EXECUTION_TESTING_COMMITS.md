@@ -6,8 +6,8 @@
 
 **How the files work together:** plans 01–04 say *what* to build. Each step also gets its own file in [`steps/`](steps/) that says *how*: exact files, ordered tasks, tests and the commit. Work from the step file.
 
-- Written now: [B baseline](steps/STEP_B_BASELINE.md), [1 design system](steps/STEP_01_DESIGN_SYSTEM.md), [2 local data](steps/STEP_02_LOCAL_DATA.md), [3 navigation and Today](steps/STEP_03_NAVIGATION_AND_TODAY.md).
-- Steps 4–12 get their file just before they start, because they depend on code and phone results that don't exist yet. Writing and reviewing that file is the first task of the step.
+- Written now: [B baseline](steps/STEP_B_BASELINE.md), [1 design system](steps/STEP_01_DESIGN_SYSTEM.md), [2 local data](steps/STEP_02_LOCAL_DATA.md), [3 navigation and Today](steps/STEP_03_NAVIGATION_AND_TODAY.md), [4 exercises](steps/STEP_04_EXERCISES.md).
+- Steps 5–12 get their file just before they start, because they depend on code and phone results that don't exist yet. Writing and reviewing that file is the first task of the step.
 
 One step at a time. A step starts only when the one before it is tested, committed and pushed.
 
@@ -171,8 +171,8 @@ Before this work each has one commit, both from the push test on 2026-12-16.
 | B4 | Shahmeer | `ba1f44f` | 2026-12-16 | unit tests, snapshots, APK permissions | 3 : 3 |
 | 1 | Raza | `d59ebe6` | 2026-12-16 | unit tests, snapshots, emulator | 4 : 3 |
 | 2 | Shahmeer | `955c2b2` | 2026-12-16 | unit tests, snapshots, both APKs, emulator | 4 : 4 |
-| 3 | Raza | filled in with step 4 | 2026-12-16 | unit tests, snapshots, both APKs, emulator with golden models; phone still open | 5 : 4 |
-| 4 | Shahmeer | | | | |
+| 3 | Raza | `14c81ec` | 2026-12-16 | unit tests, snapshots, both APKs, emulator with golden models; phone still open | 5 : 4 |
+| 4 | Shahmeer | filled in with step 5 | 2026-12-16 | unit tests, snapshots, both APKs, emulator | 5 : 5 |
 | 5 | Raza | | | | |
 | 6 | Shahmeer | | | | |
 | 7 | Raza | | | | |
