@@ -1,6 +1,6 @@
 # 04: Local data
 
-**Status:** planning, not started · **Steps:** 2 (foundation), 8 (saving sessions) · **Depends on:** [01](01_AUDIT_AND_DESIGN_SYSTEM.md)
+**Status:** step 2 done, step 8 not started · **Steps:** 2 (foundation), 8 (saving sessions) · **Depends on:** [01](01_AUDIT_AND_DESIGN_SYSTEM.md)
 
 ## 1. What exists
 
@@ -16,7 +16,7 @@
 
 Sessions, sets, reps and plan items are related. They are queried by date and exercise, must be written safely while the camera runs, and will need schema changes. Room gives transactions, migrations and observable queries. JSON files would need all of that by hand.
 
-- New dependencies: `androidx.room` runtime, ktx and compiler, plus the KSP plugin matching Kotlin 2.0.21. Check that the pair builds before writing any entity.
+- New dependencies: `androidx.room` 2.7.2 (runtime, ktx, compiler) and KSP 2.0.21-1.0.28. The pair builds with Kotlin 2.0.21.
 - Four settings don't justify DataStore. `SessionSettings` stays, minus the plan values.
 - No backend, no sync, no accounts.
 
@@ -29,7 +29,7 @@ IDs are random UUID strings created on the phone, and rows carry `updatedAtMs`. 
 | `profile` (one row) | condition, programStart, programWeeks, therapistName, therapistPhone, therapistNote, updatedAtMs |
 | `plan_item` | id, exerciseName, side?, sets, reps, restSec, weekdays (bit mask), position, archived, createdAtMs, updatedAtMs |
 | `session` | id, startedAtMs, endedAtMs?, localDate, status (`IN_PROGRESS`, `COMPLETED`, `ENDED_EARLY`), feeling?, bundleId, updatedAtMs |
-| `session_target` | sessionId, planItemId, exerciseName, side?, sets, reps |
+| `session_target` | sessionId, planItemId, position, exerciseName, side?, sets, reps |
 | `exercise_set` | id, sessionId, planItemId?, exerciseId, setIndex, targetReps?, incompleteReps, startedAtMs, endedAtMs |
 | `rep` | setId, repIndex, durationS, rangeDeg?, endAngleDeg? |
 | `set_cue` | setId, cueId, count |
@@ -37,7 +37,7 @@ IDs are random UUID strings created on the phone, and rows carry `updatedAtMs`. 
 - `session_target` copies the plan at the start. A later change to the plan never changes history.
 - In a plan, `side` is empty when either side counts. Starter plan rows are refreshed when the file changes.
 - `exerciseId` is the model's ID ("01"…"16"). Names and sides come from the catalog, so there is one source. Unknown IDs are rejected on write. `bundleId` records which model produced the result.
-- `localDate` is stored because "today" depends on the time zone at the time.
+- `localDate` is stored because "today" depends on the time zone at the time. Dates are stored as epoch days, so they sort as numbers.
 - `rangeDeg` is the amount of movement. `endAngleDeg` is the angle at the end of the rep, in display degrees. Progress needs it, and `RepResult` doesn't have it yet. It comes from `RepEvent.peak` through `toDisplay`. Both are null when the start wasn't known or the angle is diagnostic only.
 - **Never stored:** images, video, landmarks, model windows.
 
@@ -67,15 +67,17 @@ Rules (due today, completion, weeks, progress values): core/…/program/, pure K
 - A failed write shows "This session couldn't be saved" with Retry. It is never ignored.
 - Replays (debug) use an in-memory repository, so they never reach the history (F7).
 
-**Importing the old files.** On first launch with the database, read `files/sessions/*.json` in one transaction, then delete each file that was imported. Files that can't be read are left in place and logged. The old files can't tell replays from real sessions. They only exist on development phones, so **ask before importing on the team's phone**, or simply clear them there.
+**Importing the old files** (`OldSessionImporter`, written and tested in step 2, not called yet). They only know when the session ended, so an imported session starts and ends at that moment. Screens must not show a duration for it.
+
+On first launch with the database, read `files/sessions/*.json` in one transaction, then delete each file that was imported. Files that can't be read are left in place and logged. The old files can't tell replays from real sessions. They only exist on development phones, so **ask before importing on the team's phone**, or simply clear them there.
 
 ## 6. Accepted when
 
 **Step 2**
-- [ ] Tests for each repository: write, read back, update, delete, unknown exercise ID rejected, rollback on failure.
-- [ ] The exported schema JSON is committed, and a migration test exists from version 1 on.
-- [ ] Import test: valid file, broken file, second run imports nothing twice.
-- [ ] `OfflineTest` still passes. No new permissions.
+- [x] Tests for each repository: write, read back, update, delete, unknown exercise ID rejected, rollback on failure.
+- [x] The exported schema JSON is committed, and a migration test exists from version 1 on. A schema file that is already on `master` is never edited: change the version instead.
+- [x] Import test: valid file, broken file, second run imports nothing twice.
+- [x] `OfflineTest` still passes. No new permissions.
 
 **Step 8**
 - [ ] A session played through the engine is equal to what is read back from the database.

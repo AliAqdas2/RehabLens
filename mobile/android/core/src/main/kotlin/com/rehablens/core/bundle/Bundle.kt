@@ -95,6 +95,9 @@ data class MvpBundle(
 
 class BundleException(message: String) : RuntimeException(message)
 
+/** Exercise ID to entry. */
+fun parseCatalog(text: String): Map<String, CatalogEntry> = json.decodeFromString(text)
+
 fun loadMvpBundle(dir: File): MvpBundle {
     if (!dir.isDirectory) throw BundleException("Missing bundle directory: ${dir.path}")
     val specText = readRequired(dir, "feature_spec.json")
@@ -119,7 +122,7 @@ fun loadMvpBundle(dir: File): MvpBundle {
     if (manifestContract != null && manifestContract != Contract.VERSION) {
         throw BundleException("final_mp_v1.json contract $manifestContract")
     }
-    val catalog = json.decodeFromString<Map<String, CatalogEntry>>(readRequired(dir, "catalog_v1.json"))
+    val catalog = parseCatalog(readRequired(dir, "catalog_v1.json"))
     val policy = json.decodeFromString<Policy>(readRequired(dir, "policy_mvp_v1.json"))
     if (policy.contract != Contract.VERSION) {
         throw BundleException("policy contract ${policy.contract}")

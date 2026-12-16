@@ -24,8 +24,8 @@ Not in this step: saving live sessions, the starter plan, any UI.
 
 ## Done when
 
-- [ ] Step 2 boxes in plan 04 §6 are ticked.
-- [ ] The exported schema is committed.
-- [ ] The app behaves exactly as before.
+- [x] Step 2 boxes in plan 04 §6 are ticked.
+- [x] The exported schema is committed.
+- [x] The app behaves exactly as before.
 
 `feat(data): add local database for plans, sessions and reps`
