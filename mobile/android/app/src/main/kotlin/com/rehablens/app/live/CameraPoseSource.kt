@@ -1,6 +1,7 @@
 package com.rehablens.app.live
 
 import android.content.Context
+import android.graphics.Matrix
 import android.graphics.Bitmap
 import android.graphics.Color
 import androidx.camera.core.CameraSelector
@@ -12,7 +13,6 @@ import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
-import com.rehablens.app.session.toUprightBitmap
 import com.rehablens.core.live.FrameSize
 import com.rehablens.core.live.Landmark
 import com.rehablens.core.live.PoseFrame
@@ -138,4 +138,21 @@ private fun meanLuma(bitmap: Bitmap): Double {
         sum += 0.299 * Color.red(c) + 0.587 * Color.green(c) + 0.114 * Color.blue(c)
     }
     return sum / 256
+}
+
+internal fun ImageProxy.toUprightBitmap(): Bitmap {
+    val plane = planes[0]
+    val buffer = plane.buffer
+    buffer.rewind()
+    val pixelStride = plane.pixelStride
+    val rowStride = plane.rowStride
+    val rowPadding = rowStride - pixelStride * width
+    val raw = Bitmap.createBitmap(width + rowPadding / pixelStride, height, Bitmap.Config.ARGB_8888)
+    raw.copyPixelsFromBuffer(buffer)
+    val cropped = if (raw.width == width) raw else Bitmap.createBitmap(raw, 0, 0, width, height)
+    val rotation = imageInfo.rotationDegrees
+    if (rotation == 0) return cropped
+    val m = Matrix()
+    m.postRotate(rotation.toFloat())
+    return Bitmap.createBitmap(cropped, 0, 0, cropped.width, cropped.height, m, true)
 }

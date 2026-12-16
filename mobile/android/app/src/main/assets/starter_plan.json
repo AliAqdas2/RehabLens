@@ -1,0 +1,12 @@
+{
+  "items": [
+    { "exercise": "Knee bend no support", "sets": 1, "reps": 4, "restSec": 30 },
+    { "exercise": "Knee bend with support", "sets": 1, "reps": 4, "restSec": 30 },
+    { "exercise": "Shoulder flexion", "sets": 1, "reps": 4, "restSec": 30 },
+    { "exercise": "Knee bend bed support", "sets": 1, "reps": 4, "restSec": 30 },
+    { "exercise": "Lift extended leg", "sets": 1, "reps": 4, "restSec": 30 },
+    { "exercise": "Horizontal weighted openings", "sets": 1, "reps": 4, "restSec": 30 },
+    { "exercise": "External rotation elastic", "sets": 1, "reps": 4, "restSec": 30 },
+    { "exercise": "Circular pendulum", "sets": 1, "reps": 4, "restSec": 30 }
+  ]
+}

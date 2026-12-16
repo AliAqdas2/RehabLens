@@ -105,19 +105,6 @@ class LiveSessionScreenTest(private val size: String) {
     private val plan = SessionPlan(repsPerSet = 4, sets = 2, restSec = 45)
 
     @Test
-    fun setup() {
-        var started: SessionPlan? = null
-        content {
-            SetupPane(exercisesFrom(bundle).map { it.name }.distinct(), SessionPlan(4, 2, 30)) { started = it }
-        }
-        for (name in exercisesFrom(bundle).map { it.name }.distinct()) compose.onNodeWithText(name).assertExists()
-        snap("setup")
-        compose.onNodeWithContentDescription("More: Reps per set").performClick()
-        compose.onNodeWithText("Start").performClick()
-        assertEquals(SessionPlan(5, 2, 30), started)
-    }
-
-    @Test
     fun countdown() {
         show(engine("exercise-01", plan) { it.state.secondsLeft == 2 })
         compose.onNodeWithText("2").assertIsDisplayed()

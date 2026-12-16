@@ -1,24 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">RehabLens</string>
-    <string name="detecting">Detecting…</string>
-    <string name="not_sure">Not sure</string>
     <string name="level_phone">Stand your phone upright</string>
-    <string name="level_ok">Phone upright</string>
-    <string name="angle_hidden_tilt">Angle hidden while the phone is tilted</string>
-    <string name="flip_camera">Flip camera</string>
-    <string name="info">Info</string>
-    <string name="step_back">Step back so your whole body is in view</string>
-    <string name="reps_label">Reps</string>
-    <string name="experimental">Experimental</string>
-    <string name="camera_permission">Camera access is required for live pose tracking. Nothing is recorded.</string>
-    <string name="grant_camera">Grant camera</string>
-    <string name="info_title">About this demo</string>
-    <string name="not_medical">Not a medical device. Does not judge whether you are doing an exercise correctly.</string>
     <string name="settings">Settings</string>
-    <string name="debug_overlay">Debug overlay</string>
     <string name="front_camera">Front camera</string>
-    <string name="experimental_tips">Experimental tips</string>
     <string name="close">Close</string>
     <string name="tab_today">Today</string>
     <string name="tab_exercises">Exercises</string>
@@ -28,8 +13,60 @@
     <string name="day_today">today</string>
     <string name="day_planned">planned</string>
     <string name="day_rest">rest day</string>
+    <string name="exercises_soon">This screen isn’t ready yet. It will list the exercises RehabLens can count.</string>
+    <string name="progress_soon">This screen isn’t ready yet. It will show your past sessions and how your movement changes.</string>
+    <string name="care_team_soon">This screen isn’t ready yet. It will hold your physiotherapist’s details and the app’s settings.</string>
+    <!-- Today -->
+    <string name="today_title">Today’s session</string>
+    <string name="today_title_none">No plan for today</string>
+    <string name="today_title_done">Done for today</string>
+    <string name="today_title_rest">Rest day</string>
+    <string name="today_none_text">You can still start a session.</string>
+    <string name="today_rest_text">Nothing is planned for today.</string>
+    <string name="today_program_week">Week %1$d of %2$d</string>
+    <string name="today_starter">Starter plan. Not prescribed by a physiotherapist.</string>
+    <string name="today_sets_reps">%1$s × %2$s</string>
+    <string name="today_sets_progress">%1$d of %2$s</string>
+    <string name="today_item_done">Done</string>
+    <string name="today_placement">Prop your phone 2 m away so your whole body is in frame.</string>
+    <string name="today_start">Start session</string>
+    <string name="today_continue">Continue session</string>
+    <string name="today_again">Start again</string>
+    <string name="today_anyway">Start anyway</string>
+    <string name="today_week">This week</string>
+    <string name="today_next">Next: %1$s, %2$s</string>
+    <string name="today_note">Note from %1$s</string>
+    <string name="today_note_unnamed">Note from your physiotherapist</string>
+    <string name="today_error">The app’s files can’t be read</string>
+    <string name="today_error_text">Install RehabLens again. If that doesn’t help, tell the team.</string>
+    <string name="posture_seated">Seated</string>
+    <string name="posture_supine">Lying down</string>
+    <string name="posture_standing">Standing</string>
+    <plurals name="sets">
+        <item quantity="one">%d set</item>
+        <item quantity="other">%d sets</item>
+    </plurals>
+    <plurals name="reps">
+        <item quantity="one">%d rep</item>
+        <item quantity="other">%d reps</item>
+    </plurals>
+    <plurals name="today_minutes">
+        <item quantity="one">About %d minute.</item>
+        <item quantity="other">About %d minutes.</item>
+    </plurals>
+    <plurals name="today_exercises">
+        <item quantity="one">%d exercise</item>
+        <item quantity="other">%d exercises</item>
+    </plurals>
+    <plurals name="today_reps_done">
+        <item quantity="one">%d rep counted today.</item>
+        <item quantity="other">%d reps counted today.</item>
+    </plurals>
+    <plurals name="today_week_count">
+        <item quantity="one">%1$d of %2$d session</item>
+        <item quantity="other">%1$d of %2$d sessions</item>
+    </plurals>
     <!-- Live session screen. Exercise names and cue texts come from the model bundle, not from here. -->
-    <string name="session_start">Start guided session</string>
     <string name="session_set">Set %1$d of %2$d</string>
     <string name="session_of_reps">of %1$d reps</string>
     <string name="session_you">You</string>
@@ -78,14 +115,6 @@
     <string name="session_knee">Knee flexion</string>
     <string name="session_leg_raise">Leg raise</string>
     <string name="session_shoulder">Shoulder flexion</string>
-    <string name="session_setup">Set up your session</string>
-    <string name="session_setup_sub">RehabLens recognizes the exercise by itself. Do one of these, with either side:</string>
-    <string name="session_setup_reps">Reps per set</string>
-    <string name="session_setup_sets">Sets</string>
-    <string name="session_setup_rest">Rest (seconds)</string>
-    <string name="session_setup_less">Less: %1$s</string>
-    <string name="session_setup_more">More: %1$s</string>
-    <string name="session_setup_start">Start</string>
     <string name="session_summary_count">%1$d reps (%2$s count)</string>
     <string name="session_summary_time">Seconds per rep: %1$s</string>
     <string name="session_summary_range">Range per rep: %1$s</string>

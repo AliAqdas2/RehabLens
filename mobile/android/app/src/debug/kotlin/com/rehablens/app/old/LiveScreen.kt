@@ -1,4 +1,4 @@
-package com.rehablens.app.ui
+package com.rehablens.app.old
 
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
@@ -57,7 +57,6 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rehablens.app.R
 import com.rehablens.app.sensors.TILT_LIMIT_DEG
-import com.rehablens.app.session.AnalysisPipeline
 import com.rehablens.core.session.UiSnapshot
 import kotlin.math.roundToInt
 

@@ -25,8 +25,9 @@
 
 ## Done when
 
-- [ ] Acceptance boxes in plan 02 §2 are ticked.
-- [ ] Old camera screen still works in debug builds.
-- [ ] Regression list in plan 05 §5 passes.
+- [x] Acceptance boxes in plan 02 §2 are ticked.
+- [x] Old camera screen still works in debug builds.
+- [x] Regression list in plan 05 §5 passes on the emulator, with one replay played in the app and all 16 clips in unit tests.
+- [ ] Phone check from the list above. Needs the phone owner's permission.
 
 `feat(app): open on today screen and start sessions directly`

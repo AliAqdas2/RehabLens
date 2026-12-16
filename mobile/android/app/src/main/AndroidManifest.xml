@@ -17,7 +17,6 @@
         android:theme="@style/Theme.RehabLens">
         <activity
             android:name=".MainActivity"
-            android:theme="@style/Theme.RehabLens.Live"
             android:exported="true"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:screenOrientation="portrait">

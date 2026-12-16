@@ -1,7 +1,6 @@
 package com.rehablens.app.live
 
 import android.content.Context
-import com.rehablens.core.live.SessionPlan
 import com.rehablens.core.live.SessionResult
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -27,9 +26,4 @@ class SessionSettings(context: Context) {
     var noticeSeen: Boolean
         get() = prefs.getBoolean("notice_seen", false)
         set(v) = prefs.edit().putBoolean("notice_seen", v).apply()
-
-    /** Last setup. The first default is the recording protocol of our dataset: 4 reps, once. */
-    var plan: SessionPlan
-        get() = SessionPlan(prefs.getInt("reps", 4), prefs.getInt("sets", 1), prefs.getInt("rest", 30))
-        set(v) = prefs.edit().putInt("reps", v.repsPerSet).putInt("sets", v.sets).putInt("rest", v.restSec).apply()
 }

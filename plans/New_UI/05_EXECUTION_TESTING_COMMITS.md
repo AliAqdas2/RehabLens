@@ -170,8 +170,8 @@ Before this work each has one commit, both from the push test on 2026-12-16.
 | B3 | Raza | `4fcc0e1` | 2026-12-16 | unit tests, snapshots, APK build | 3 : 2 |
 | B4 | Shahmeer | `ba1f44f` | 2026-12-16 | unit tests, snapshots, APK permissions | 3 : 3 |
 | 1 | Raza | `d59ebe6` | 2026-12-16 | unit tests, snapshots, emulator | 4 : 3 |
-| 2 | Shahmeer | filled in with step 3 | 2026-12-16 | unit tests, snapshots, both APKs, emulator | 4 : 4 |
-| 3 | Raza | | | | |
+| 2 | Shahmeer | `955c2b2` | 2026-12-16 | unit tests, snapshots, both APKs, emulator | 4 : 4 |
+| 3 | Raza | filled in with step 4 | 2026-12-16 | unit tests, snapshots, both APKs, emulator with golden models; phone still open | 5 : 4 |
 | 4 | Shahmeer | | | | |
 | 5 | Raza | | | | |
 | 6 | Shahmeer | | | | |

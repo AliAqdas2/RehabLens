@@ -1,6 +1,6 @@
 # 02: Screens and navigation
 
-**Status:** planning, not started · **Steps:** 3, 4, 8, 9, 10 · **Depends on:** [01](01_AUDIT_AND_DESIGN_SYSTEM.md) (design system), [04](04_LOCAL_DATA.md) (data)
+**Status:** step 3 done, others not started · **Steps:** 3, 4, 8, 9, 10 · **Depends on:** [01](01_AUDIT_AND_DESIGN_SYSTEM.md) (design system), [04](04_LOCAL_DATA.md) (data)
 
 ## 1. Navigation
 
@@ -46,10 +46,10 @@ Follows the reference's Today artboard, top to bottom:
 | One row per planned exercise: name and side, "3 sets × 12 reps", posture on the right | plan items due today (starter plan), names from the catalog | empty state below |
 | Row progress: "1 of 3 sets", then a check and "Done" | today's saved sets | not started: no progress text |
 | "About 14 minutes. Prop your phone 2 m away so your whole body is in frame." | time estimated from reps × typical rep duration in the policy (3 s per pendulum circle, where the policy has none) plus rest | – |
-| **Start session** | opens the live session directly | always available, see below |
+| **Start session**, fixed above the tabs so a long plan never hides it | opens the live session directly | always available, see below |
 | "This week · 1 of 5 sessions" and seven day dots | schedule and saved sessions | hidden without a plan |
-| "Starter plan. Not prescribed by a physiotherapist." | shown while the starter plan is in use | – |
-| "Next: Friday, 3 exercises" | schedule | hidden if none |
+| "Starter plan. Not prescribed by a physiotherapist.", under the title so it is always seen | shown while the starter plan is in use | – |
+| "Next: Friday, 3 exercises", on rest days and when done | schedule | hidden if none |
 | "Note from Dr. …" | note the user typed in | hidden |
 
 **States**
@@ -64,7 +64,10 @@ Follows the reference's Today artboard, top to bottom:
 
 Start opens `LiveSessionActivity` at once: no form in between. The remaining planned sets go with it (plan 03 §4). Camera permission and the one-time notice are asked there, over the live screen.
 
-**Not complete until later steps:** Row progress and the week dots need saved sessions, so they fill in from step 8. Until step 5 the live session uses its existing default (4 reps, 1 set) for any exercise. Until then those parts are hidden, not faked.
+**Not complete until later steps:** Row progress and the week dots need saved sessions, so they fill in from step 8. Until step 5 the live session uses its existing default (4 reps, 1 set) for any exercise. Until then those parts are hidden, not faked:
+- Step 5 adds "Your exercises are counted without a target" to the "No plan" text. Today it wouldn't be true.
+- Step 8 removes `.copy(week = null)` in `TodayViewModel`, which shows the week.
+- A day counts as done in the week when at least one set was saved on it.
 
 **Also in this step**
 - `SetupPane` is removed. A patient can't change the targets for now (decision D1).
@@ -73,11 +76,11 @@ Start opens `LiveSessionActivity` at once: no form in between. The remaining pla
 - The old `LiveScreen` stays reachable in debug builds only, until step 10.
 
 **Accepted when**
-- [ ] A cold start shows Today. The system's camera indicator stays off.
-- [ ] Start session opens the live session in one tap.
-- [ ] Every value on the screen comes from the database, the catalog, the policy or the clock. No sample names or numbers.
-- [ ] All five states have snapshots at 390×844, and at 360×640 with 1.3× font.
-- [ ] Changing the date, time zone or midnight passing while open updates "today" correctly (unit tests on `core/…/program` with a fixed clock, plus resume handling).
+- [x] A cold start shows Today. The system's camera indicator stays off.
+- [x] Start session opens the live session in one tap.
+- [x] Every value on the screen comes from the database, the catalog, the policy or the clock. No sample names or numbers.
+- [x] All five states have snapshots at 390×844, and at 360×640 with 1.3× font.
+- [x] Changing the date, time zone or midnight passing while open updates "today" correctly (unit tests on `core/…/program` with a fixed clock, plus resume handling).
 
 ## 3. Starter plan (step 3) and Exercises (step 4)
 
@@ -158,7 +161,7 @@ The reference has the tab but no artboard, so it follows the Today screen's row 
 | Info dialog | About |
 | q05–q95 angle interval | Debug readout. The patient sees one number plus the typical range |
 
-Then delete `ui/LiveScreen.kt`, `session/AnalysisPipeline.kt` (moving `toUprightBitmap` next to `CameraPoseSource`), `SessionLogic`, and `OnDeviceModels.run` with the types only it uses. `PoseSample` stays, because `PoseEngine` uses it.
+Then delete `src/debug/…/old/` with its strings and manifest entry (`toUprightBitmap` already moved to `CameraPoseSource.kt` in step 3), `SessionLogic`, and `OnDeviceModels.run` with the types only it uses. `PoseSample` stays, because `PoseEngine` uses it.
 
 **Accepted when**
 - [ ] Every row in the table above was checked on the phone **before** the deletion.

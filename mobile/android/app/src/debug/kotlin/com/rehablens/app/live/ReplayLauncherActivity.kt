@@ -4,6 +4,8 @@ import com.rehablens.app.design.LiveColors
 import com.rehablens.app.design.LiveType
 import com.rehablens.app.design.PrimaryButton
 import com.rehablens.app.design.RehabTheme
+import com.rehablens.app.design.SecondaryButton
+import com.rehablens.app.old.OldCameraActivity
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -40,6 +42,9 @@ class ReplayLauncherActivity : ComponentActivity() {
                         style = LiveType.secondary,
                     )
                     for (name in recordings) PrimaryButton(name.removeSuffix(".json"), { open(name) })
+                    SecondaryButton("Old camera screen", {
+                        startActivity(Intent(this@ReplayLauncherActivity, OldCameraActivity::class.java))
+                    })
                 }
             }
         }

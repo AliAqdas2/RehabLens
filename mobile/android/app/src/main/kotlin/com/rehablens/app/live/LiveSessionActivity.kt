@@ -23,15 +23,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
@@ -39,12 +36,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -56,9 +51,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
@@ -70,12 +62,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.rehablens.app.R
+import com.rehablens.app.RehabLensApp
 import com.rehablens.app.design.AppDialog
 import com.rehablens.app.design.LiveColors
 import com.rehablens.app.design.LiveType
 import com.rehablens.app.design.PrimaryButton
 import com.rehablens.app.design.RehabTheme
-import com.rehablens.app.bundle.installBundleFromAssets
 import com.rehablens.app.sensors.TiltMonitor
 import com.rehablens.core.bundle.MvpBundle
 import com.rehablens.core.live.PoseRecording
@@ -84,13 +76,15 @@ import com.rehablens.core.live.ScriptedModels
 import com.rehablens.core.live.SessionPlan
 import com.rehablens.core.live.SessionResult
 import com.rehablens.core.live.SessionStatus
-import com.rehablens.core.live.exercisesFrom
 import com.rehablens.core.live.parseRecording
 import com.rehablens.ml.OnDeviceModels
 import java.util.Locale
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+/** The recording protocol of our dataset: 4 reps, once. Step 5 uses the patient's plan instead. */
+private val DEFAULT_PLAN = SessionPlan(repsPerSet = 4, sets = 1, restSec = 30)
 
 class LiveSessionActivity : ComponentActivity() {
     private var hasCamera by mutableStateOf(false)
@@ -108,6 +102,7 @@ class LiveSessionActivity : ComponentActivity() {
         )
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val recordingName = intent.getStringExtra(EXTRA_RECORDING)
+        if (recordingName == null && !cameraGranted()) askCamera.launch(Manifest.permission.CAMERA)
 
         setContent {
             RehabTheme(live = true) {
@@ -115,7 +110,7 @@ class LiveSessionActivity : ComponentActivity() {
                     value = withContext(Dispatchers.IO) {
                         runCatching {
                             Loaded(
-                                installBundleFromAssets(this@LiveSessionActivity),
+                                (application as RehabLensApp).container.bundle(),
                                 recordingName?.let { name ->
                                     parseRecording(assets.open(name).bufferedReader().use { it.readText() })
                                 },
@@ -124,7 +119,6 @@ class LiveSessionActivity : ComponentActivity() {
                     }
                 }
                 val settings = remember { SessionSettings(this) }
-                var begun by rememberSaveable { mutableStateOf(false) }
                 val session = loaded?.getOrNull()
                 val failure = loaded?.exceptionOrNull()
                 when {
@@ -133,13 +127,6 @@ class LiveSessionActivity : ComponentActivity() {
                         stringResource(R.string.close), ::finish,
                     )
                     session == null -> Box(Modifier.fillMaxSize().background(LiveColors.bg))
-                    !begun -> SetupPane(
-                        remember { exercisesFrom(session.bundle).map { it.name }.distinct() }, settings.plan,
-                    ) { plan ->
-                        settings.plan = plan
-                        begun = true
-                        if (session.recording == null && !cameraGranted()) askCamera.launch(Manifest.permission.CAMERA)
-                    }
                     session.recording != null || hasCamera ->
                         Session(session.bundle, session.recording, settings, onClose = ::finish)
                     askedForCamera -> MessagePane(
@@ -183,7 +170,7 @@ private fun Session(bundle: MvpBundle, recording: PoseRecording?, settings: Sess
                 val app = context.applicationContext as Application
                 // The trained models can't be judged on a synthetic body, so replays use a script instead.
                 val models = if (recording != null) ScriptedModels(recording.exerciseId) else OnDeviceModels(app)
-                LiveSessionViewModel(app, bundle, models, settings.plan)
+                LiveSessionViewModel(app, bundle, models, DEFAULT_PLAN)
             }
         },
     )
@@ -374,45 +361,5 @@ internal fun SummaryPane(result: SessionResult, cueText: Map<String, String>, er
             }
         }
         PrimaryButton(stringResource(R.string.close), onClose)
-    }
-}
-
-@Composable
-internal fun SetupPane(exercises: List<String>, initial: SessionPlan, onStart: (SessionPlan) -> Unit) {
-    var reps by rememberSaveable { mutableIntStateOf(initial.repsPerSet) }
-    var sets by rememberSaveable { mutableIntStateOf(initial.sets) }
-    var rest by rememberSaveable { mutableIntStateOf(initial.restSec) }
-    Column(Modifier.fillMaxSize().background(LiveColors.bg).safeDrawingPadding().padding(24.dp)) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            Text(stringResource(R.string.session_setup), style = LiveType.screenTitle)
-            Text(
-                stringResource(R.string.session_setup_sub), modifier = Modifier.padding(vertical = 12.dp),
-                style = LiveType.rowTitle.copy(color = LiveColors.textSecondary),
-            )
-            for (name in exercises) Text(name, style = LiveType.rowTitle, modifier = Modifier.padding(vertical = 3.dp))
-            Spacer(Modifier.height(20.dp))
-            Stepper(stringResource(R.string.session_setup_reps), reps, 1..30, 1) { reps = it }
-            Stepper(stringResource(R.string.session_setup_sets), sets, 1..10, 1) { sets = it }
-            if (sets > 1) Stepper(stringResource(R.string.session_setup_rest), rest, 0..300, 10) { rest = it }
-        }
-        PrimaryButton(stringResource(R.string.session_setup_start), { onStart(SessionPlan(reps, sets, rest)) })
-    }
-}
-
-@Composable
-private fun Stepper(label: String, value: Int, range: IntRange, step: Int, onChange: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, style = LiveType.rowTitle, modifier = Modifier.weight(1f))
-        val less = stringResource(R.string.session_setup_less, label)
-        val more = stringResource(R.string.session_setup_more, label)
-        TextButton(
-            onClick = { onChange((value - step).coerceIn(range)) }, enabled = value > range.first,
-            modifier = Modifier.size(48.dp).semantics { contentDescription = less },
-        ) { Text("−", style = LiveType.screenTitle) }
-        Text("$value", style = LiveType.cue, textAlign = TextAlign.Center, modifier = Modifier.width(48.dp))
-        TextButton(
-            onClick = { onChange((value + step).coerceIn(range)) }, enabled = value < range.last,
-            modifier = Modifier.size(48.dp).semantics { contentDescription = more },
-        ) { Text("+", style = LiveType.screenTitle) }
     }
 }

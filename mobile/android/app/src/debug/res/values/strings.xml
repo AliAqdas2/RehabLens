@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only for the old camera screen. Step 10 removes both. -->
+<resources>
+    <string name="detecting">Detecting…</string>
+    <string name="not_sure">Not sure</string>
+    <string name="level_ok">Phone upright</string>
+    <string name="angle_hidden_tilt">Angle hidden while the phone is tilted</string>
+    <string name="flip_camera">Flip camera</string>
+    <string name="info">Info</string>
+    <string name="step_back">Step back so your whole body is in view</string>
+    <string name="reps_label">Reps</string>
+    <string name="experimental">Experimental</string>
+    <string name="camera_permission">Camera access is required for live pose tracking. Nothing is recorded.</string>
+    <string name="grant_camera">Grant camera</string>
+    <string name="info_title">About this demo</string>
+    <string name="not_medical">Not a medical device. Does not judge whether you are doing an exercise correctly.</string>
+    <string name="debug_overlay">Debug overlay</string>
+    <string name="session_start">Start guided session</string>
+</resources>

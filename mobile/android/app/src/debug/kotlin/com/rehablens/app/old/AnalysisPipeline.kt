@@ -1,11 +1,10 @@
-package com.rehablens.app.session
+package com.rehablens.app.old
 
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.Matrix
 import android.hardware.SensorManager
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
+import com.rehablens.app.live.toUprightBitmap
 import com.rehablens.app.sensors.TiltMonitor
 import com.rehablens.core.Contract
 import com.rehablens.core.bundle.MvpBundle
@@ -95,21 +94,4 @@ class AnalysisPipeline(
         models.close()
         executor.shutdown()
     }
-}
-
-internal fun ImageProxy.toUprightBitmap(): Bitmap {
-    val plane = planes[0]
-    val buffer = plane.buffer
-    buffer.rewind()
-    val pixelStride = plane.pixelStride
-    val rowStride = plane.rowStride
-    val rowPadding = rowStride - pixelStride * width
-    val raw = Bitmap.createBitmap(width + rowPadding / pixelStride, height, Bitmap.Config.ARGB_8888)
-    raw.copyPixelsFromBuffer(buffer)
-    val cropped = if (raw.width == width) raw else Bitmap.createBitmap(raw, 0, 0, width, height)
-    val rotation = imageInfo.rotationDegrees
-    if (rotation == 0) return cropped
-    val m = Matrix()
-    m.postRotate(rotation.toFloat())
-    return Bitmap.createBitmap(cropped, 0, 0, cropped.width, cropped.height, m, true)
 }
