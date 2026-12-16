@@ -96,54 +96,48 @@ fun exercisesFrom(bundle: MvpBundle): List<Exercise> {
     }
 }
 
-/** One exercise of today's plan. [side] is null when either side counts. */
+/** One exercise of a session. [side] is null when either side counts. */
 data class PlannedExercise(
-    val id: String,
+    /** The plan item it counts towards. Null for an exercise that isn't in today's plan, or is already done. */
+    val id: String?,
     val exerciseName: String,
     val side: String?,
     val sets: Int,
-    val reps: Int,
+    /** Null counts without a target, until the patient ends the session. */
+    val reps: Int?,
     val restSec: Int,
     /** Sets that were already done when the session started. */
     val setsDone: Int = 0,
 ) {
     init {
-        require(sets > 0 && reps > 0 && restSec >= 0 && setsDone >= 0) { "Reps and sets must be positive" }
+        require(sets > 0 && (reps == null || reps > 0) && restSec >= 0 && setsDone >= 0) { "Reps and sets must be positive" }
     }
 
     fun accepts(exercise: Exercise): Boolean =
         exercise.name == exerciseName && (side == null || side == exercise.side)
 }
 
-/** What is planned for this session, in order. Empty without a plan. It never decides what is recognized. */
-data class SessionPlan(val exercises: List<PlannedExercise> = emptyList())
+/** What this session works through, in order. Only the exercise whose turn it is gets counted. */
+data class SessionPlan(val exercises: List<PlannedExercise> = emptyList()) {
+    /** False if there is nothing to do. */
+    val hasWork: Boolean get() = exercises.any { it.setsDone < it.sets }
+}
 
 /**
- * [GET_READY] waits for the patient to settle, [DETECTING] for the exercise, [COUNTING] for its first
- * complete rep. From then on the session is [GUIDED]: only here are the skeleton and the guide shown.
+ * [GET_READY] waits for the patient to settle, [COUNTING] for the first complete rep of an exercise. From
+ * then on the session is [GUIDED]: only here are the skeleton and the guide shown.
  */
 enum class SessionStatus {
-    GET_READY, DETECTING, COUNTING, GUIDED, PAUSED, LOST_BODY, SET_COMPLETE, DONE;
+    GET_READY, COUNTING, GUIDED, PAUSED, LOST_BODY, SET_COMPLETE, DONE;
 
     /** The patient's movement is being followed. */
-    val following: Boolean get() = this == DETECTING || this == COUNTING || this == GUIDED
+    val following: Boolean get() = this == COUNTING || this == GUIDED
 }
 
 /** The set that the current reps count towards. [set] is 1-based. */
 data class SetTarget(val planned: PlannedExercise, val set: Int) {
-    val reps: Int get() = planned.reps
+    val reps: Int? get() = planned.reps
     val sets: Int get() = planned.sets
-}
-
-/** Why an exercise is counted without a target. */
-enum class ExtraReason {
-    /** There is no plan for today. */
-    NO_PLAN,
-    NOT_PLANNED,
-    SETS_DONE,
-
-    /** The plan has this exercise, but only for the other side. */
-    OTHER_SIDE,
 }
 
 /** A measurement tip after a rep. [id] is the cue id in the bundle's cue text. */
@@ -154,16 +148,14 @@ data class AngleRange(val low: Double, val high: Double)
 
 data class SessionState(
     val status: SessionStatus,
-    /** Null until the recognizer is sure. */
+    /** The selected exercise and its set. Nothing else is counted. */
+    val target: SetTarget,
+    /** [target] on the side that is being moved. Null until that is known. */
     val exercise: Exercise? = null,
     /** Complete reps of [exercise] in this set. */
     val repCount: Int = 0,
-    /** Null while nothing is recognized, and for an exercise that is counted without a target. */
-    val target: SetTarget? = null,
-    /** Set when [exercise] is counted without a target. */
-    val extra: ExtraReason? = null,
-    /** Ready to show: the exercise is planned for the other side only. */
-    val otherSideText: String? = null,
+    /** The patient is clearly doing this exercise instead, so counting is on hold. */
+    val different: Exercise? = null,
     /** What comes after the set that was just completed. Null after the last one. */
     val next: SetTarget? = null,
     /** The start position isn't known, so there is no guide until the patient holds still in it. */

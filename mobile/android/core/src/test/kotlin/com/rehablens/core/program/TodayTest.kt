@@ -2,7 +2,6 @@ package com.rehablens.core.program
 
 import com.rehablens.core.bundle.loadMvpBundle
 import com.rehablens.core.live.PlannedExercise
-import com.rehablens.core.live.SessionPlan
 import java.io.File
 import java.time.DayOfWeek
 import java.time.DayOfWeek.FRIDAY
@@ -95,7 +94,23 @@ class TodayTest {
             session.exercises,
         )
         assertEquals(today(plan, sessions).items.map { it.setsDone }, session.exercises.map { it.setsDone })
-        assertEquals(SessionPlan(), sessionPlan(wednesday, emptyList(), sessions, catalog))
+        assertFalse(sessionPlan(wednesday, emptyList(), sessions, catalog).hasWork)
+
+        // Everything done: do it all again.
+        val all = listOf(session(wednesday, set("16")))
+        assertEquals(listOf(0), sessionPlan(wednesday, plan.subList(1, 2), all, catalog).exercises.map { it.setsDone })
+    }
+
+    @Test
+    fun onePickedExerciseUsesItsOpenSetsOrHasNoTarget() {
+        val plan = listOf(item(sets = 2), item("Circular pendulum", sets = 1))
+        val sessions = listOf(session(wednesday, set("09"), set("16")))
+        fun pick(name: String) = sessionPlan(wednesday, plan, sessions, catalog, name).exercises.single()
+        assertEquals(Triple(plan[0].id, 1, 4), pick("Shoulder flexion").let { Triple(it.id, it.setsDone, it.reps) })
+        for (name in listOf("Circular pendulum", "Lift extended leg")) { // done, and not planned
+            assertEquals(PlannedExercise(null, name, null, sets = 1, reps = null, restSec = 0), pick(name))
+        }
+        assertFailsWith<IllegalArgumentException> { pick("Squat") }
     }
 
     @Test

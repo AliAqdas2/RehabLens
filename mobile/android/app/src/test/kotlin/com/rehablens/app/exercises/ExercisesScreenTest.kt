@@ -10,12 +10,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -55,6 +57,7 @@ class ExercisesScreenTest(private val size: String, private val fontScale: Float
     private val ready = ExercisesState.Ready(exerciseInfos(bundle), starter)
 
     private var name by mutableStateOf<String?>(null)
+    private val started = mutableListOf<String>()
     private var state by mutableStateOf<ExercisesState>(ready)
 
     private fun show() {
@@ -65,7 +68,7 @@ class ExercisesScreenTest(private val size: String, private val fontScale: Float
                 Column(Modifier.fillMaxSize().background(RehabTheme.colors.background).padding(top = 24.dp)) {
                     val open = name
                     if (open != null) {
-                        ExerciseScreen(state, open, onBack = { name = null })
+                        ExerciseScreen(state, open, onBack = { name = null }, onStart = { started += open })
                     } else {
                         ExercisesScreen(state, { name = it }, Modifier.weight(1f))
                         BottomTabs(Tab.EXERCISES, {})
@@ -93,8 +96,11 @@ class ExercisesScreenTest(private val size: String, private val fontScale: Float
             assertTrue(shown.any { "1 set × 4 reps · Every day" in it })
             assertFalse("Last time" in shown)
 
-            // Nothing can be changed here: Back is the only thing to press.
-            compose.onNode(hasClickAction()).assertContentDescriptionEquals("Back").performClick()
+            // Nothing can be changed here: Start and Back are the only things to press.
+            compose.onAllNodes(hasClickAction()).assertCountEquals(2)
+            compose.onNodeWithText("Start this exercise").assertIsDisplayed().performClick() // without scrolling
+            assertEquals(e.name, started.last())
+            compose.onNodeWithContentDescription("Back").performClick()
             compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetText)).assertDoesNotExist()
             compose.onNodeWithText("RehabLens is trained on these exercises", substring = true).assertExists()
         }

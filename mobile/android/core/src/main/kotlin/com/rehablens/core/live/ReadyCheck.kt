@@ -5,10 +5,12 @@ import kotlin.math.acos
 import kotlin.math.sqrt
 
 /**
- * Has the patient arrived and settled? The exercise isn't known yet, so this looks at the whole body:
- * the direction of the trunk and of every visible limb segment must hold still.
+ * Has the patient arrived and settled? The direction of the trunk and of the limbs that the [selected]
+ * exercises move must hold still. Other limbs don't matter.
  */
-internal class ReadyCheck {
+internal class ReadyCheck(selected: List<Exercise>) {
+    private val segments = listOf(11 to 23, 12 to 24) +
+        selected.flatMap { e -> e.chain.zipWithNext { a, b -> a.index to b.index } }
     private val from = HashMap<Pair<Int, Int>, DoubleArray>()
     private val smoothed = HashMap<Pair<Int, Int>, DoubleArray>()
     private var stillSteps = 0
@@ -32,7 +34,7 @@ internal class ReadyCheck {
         unseenSteps = 0
         seenSteps++
         stillSteps++
-        for (segment in SEGMENTS) {
+        for (segment in segments) {
             val raw = direction(s, segment) ?: continue
             val value = smoothed[segment]?.let { old -> DoubleArray(3) { old[it] + SMOOTH * (raw[it] - old[it]) } } ?: raw
             smoothed[segment] = value
@@ -67,14 +69,11 @@ internal class ReadyCheck {
         const val STILL_STEPS = Contract.TIME_BASE_HZ.toInt() // 1 s
         const val STILL_DEG = 5.0
 
-        /** Someone who never holds still can begin anyway after 10 s. */
-        const val WAIT_STEPS = 10 * Contract.TIME_BASE_HZ.toInt()
+        /** Someone who never holds still can begin anyway after 8 s: enough to walk in and sit down first. */
+        const val WAIT_STEPS = 8 * Contract.TIME_BASE_HZ.toInt()
 
         /** Out of view this long means starting over. */
         const val GONE_STEPS = 8
         const val SMOOTH = 0.4
-
-        /** Both sides of the trunk, then upper arm, forearm, thigh and shank of each side. */
-        val SEGMENTS = listOf(11 to 23, 12 to 24, 11 to 13, 12 to 14, 13 to 15, 14 to 16, 23 to 25, 24 to 26, 25 to 27, 26 to 28)
     }
 }

@@ -40,12 +40,14 @@ fun TodayScreen(
     state: TodayState,
     onStart: () -> Unit,
     onExercise: (name: String) -> Unit,
+    /** Nothing is planned: pick from all exercises. */
+    onChoose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     when (state) {
         TodayState.Loading -> {}
         TodayState.Failed -> FilesError(modifier)
-        is TodayState.Ready -> Today(state.today, onStart, onExercise, modifier)
+        is TodayState.Ready -> Today(state.today, onStart, onExercise, onChoose, modifier)
     }
 }
 
@@ -54,6 +56,7 @@ private fun Today(
     today: TodayOverview,
     onStart: () -> Unit,
     onExercise: (String) -> Unit,
+    onChoose: () -> Unit,
     modifier: Modifier,
 ) {
     val type = RehabTheme.type
@@ -84,11 +87,12 @@ private fun Today(
         Divider()
         val button = Modifier.padding(horizontal = 24.dp, vertical = 12.dp)
         when (today.status) {
-            TodayStatus.NO_PLAN, TodayStatus.PLANNED ->
+            TodayStatus.NO_PLAN -> PrimaryButton(stringResource(R.string.today_choose), onChoose, button)
+            TodayStatus.PLANNED ->
                 PrimaryButton(stringResource(R.string.today_start), onStart, button)
             TodayStatus.STARTED -> PrimaryButton(stringResource(R.string.today_continue), onStart, button)
             TodayStatus.DONE -> SecondaryButton(stringResource(R.string.today_again), onStart, button)
-            TodayStatus.REST_DAY -> SecondaryButton(stringResource(R.string.today_anyway), onStart, button)
+            TodayStatus.REST_DAY -> SecondaryButton(stringResource(R.string.today_choose), onChoose, button)
         }
     }
 }

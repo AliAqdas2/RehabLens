@@ -15,11 +15,11 @@ import kotlin.test.assertTrue
 private val bundle = loadMvpBundle(File("src/test/resources/final_mp_v1"))
 private fun recording(id: String) = parseRecording(File("../replay/$id.json").readText())
 
-/** Names whatever exercise the test asks for; the angle is plain geometry. */
+/** Names whatever exercise the test asks for; the angle is plain geometry. Null: not sure of anything. */
 private class TestModels(var exerciseId: String?) : SessionModels {
     private val geometry = ScriptedModels("01")
     override fun recognize(recWindow: FloatArray) =
-        DoubleArray(16) { if (Contract.EXERCISES[it] == exerciseId) 0.9 else 0.05 }
+        DoubleArray(16) { if (exerciseId == null) 1.0 / 16 else if (Contract.EXERCISES[it] == exerciseId) 0.9 else 0.1 / 15 }
     override fun angle(angWindow: FloatArray) = geometry.angle(angWindow)
 }
 
@@ -28,6 +28,10 @@ private fun planned(id: String, reps: Int = 4, sets: Int = 1, setsDone: Int = 0,
     bundle.catalog.getValue(id).let {
         PlannedExercise("plan-$id", it.name, it.side.takeUnless { anySide }, sets, reps, restSec = 10, setsDone)
     }
+
+/** Exercise [id] picked from the list: no target, and the side is for the app to find. */
+private fun picked(id: String) =
+    PlannedExercise(null, bundle.catalog.getValue(id).name, side = null, sets = 1, reps = null, restSec = 0)
 
 private class Run(models: SessionModels, plan: List<PlannedExercise>) {
     constructor(models: SessionModels, vararg plan: PlannedExercise) : this(models, plan.toList())
@@ -74,28 +78,23 @@ class LiveSessionEngineTest {
         assertEquals(setOf("10", "11", "12", "14", "15", "16"), exercises.filter { !it.angleShown }.map { it.id }.toSet())
     }
 
-    /** The main check: every dataset exercise is named, counted, and shows only what the policy allows. */
+    /** The main check: every dataset exercise is counted, and shows only what the policy allows. */
     @Test
-    fun everyExerciseIsCountedIncludingRepsDoneWhileDetecting() {
+    fun everyExerciseIsCountedOnTheSideThatMoves() {
         for (exercise in exercisesFrom(bundle)) {
             val id = exercise.id
-            val run = Run(ScriptedModels(id), planned(id)).play(recording("exercise-$id").frames)
+            val run = Run(ScriptedModels(id), planned(id, anySide = true)).play(recording("exercise-$id").frames)
             assertEquals(SessionStatus.SET_COMPLETE, run.engine.state.status, "exercise $id: ${run.engine.state.repCount} reps")
-            assertEquals(id, run.engine.state.exercise?.id)
+            assertEquals(setOf(id), run.states.mapNotNull { it.exercise?.id }.toSet())
 
             val set = run.engine.result().sets.single()
             assertEquals(4, set.reps.size, "exercise $id")
             val tracking = run.states.filter { it.status.following }
             assertEquals(
-                listOf(
-                    SessionStatus.GET_READY, SessionStatus.DETECTING, SessionStatus.COUNTING, SessionStatus.GUIDED,
-                    SessionStatus.SET_COMPLETE,
-                ),
+                listOf(SessionStatus.GET_READY, SessionStatus.COUNTING, SessionStatus.GUIDED, SessionStatus.SET_COMPLETE),
                 run.phases, "exercise $id",
             )
             assertEquals(0, set.incompleteReps, "exercise $id")
-            assertTrue(run.states.none { it.status == SessionStatus.LOST_BODY }, "exercise $id")
-
             assertEquals(exercise.angleShown, tracking.any { it.angle != null }, "exercise $id angle")
             assertEquals(exercise.angleShown, tracking.any { it.typicalRange != null }, "exercise $id range")
             assertEquals(exercise.angleShown, set.reps.all { it.rangeDeg != null }, "exercise $id rep range")
@@ -104,11 +103,152 @@ class LiveSessionEngineTest {
         }
     }
 
+    /** The recognizer mixes these up. It must never cost a rep or change the name. */
+    @Test
+    fun lookAlikesAndTheOtherSideNeverDisturbTheSelection() {
+        for ((done, guessed) in listOf("01" to "02", "06" to "05", "01" to "05", "09" to "13", "16" to "12")) {
+            val run = Run(TestModels(guessed), picked(done)).play(recording("exercise-$done").frames)
+            assertEquals(4, run.engine.state.repCount, "$done taken for $guessed")
+            assertEquals(done, run.engine.state.exercise?.id)
+            assertTrue(run.states.none { it.different != null })
+        }
+    }
+
+    @Test
+    fun anUnsureModelChangesNothing() {
+        assertEquals(4, Run(TestModels(null), picked("01")).play(recording("exercise-01").frames).engine.state.repCount)
+    }
+
+    @Test
+    fun aBriefWrongGuessCostsNoRep() {
+        // Wrong for 2.6 s at a time, with every rep ending inside one of those stretches somewhere.
+        val frames = recording("exercise-01").frames
+        for (shift in 0L..5_000L step 500) {
+            val models = TestModels("01")
+            val run = Run(models, picked("01"))
+            for (f in frames) {
+                models.exerciseId = if ((f.t + shift) % 5_000 < 2_600) "09" else "01"
+                run.play(listOf(f))
+            }
+            assertEquals(4, run.engine.state.repCount, "shift $shift")
+            assertTrue(run.states.none { it.different != null })
+        }
+    }
+
+    @Test
+    fun anotherMovementIsNotCountedUntilThePatientReturns() {
+        val models = TestModels("09")
+        // A knee bend, with shoulder flexion selected in the model's eyes and the knee selected by the patient.
+        val knee = recording("exercise-01").frames
+        val run = Run(models, picked("01")).play(knee)
+        assertEquals("09", run.engine.state.different?.id)
+        assertTrue(run.states.all { it.repCount == 0 })
+        assertTrue(run.overlays.all { it.guide == null })
+        models.exerciseId = "01"
+        run.play(knee, offset = knee.last().t + 67)
+        assertNull(run.engine.state.different)
+        assertEquals(4, run.engine.state.repCount)
+    }
+
+    @Test
+    fun countAnywayBelievesThePatient() {
+        val frames = recording("exercise-01").frames
+        val run = Run(TestModels("09"), planned("01", reps = 3, sets = 2), planned("04")).play(frames.filter { it.t < 8_000 })
+        assertNotNull(run.engine.state.different)
+        run.engine.countAnyway()
+        run.play(frames.filter { it.t >= 8_000 })
+        assertEquals(SessionStatus.SET_COMPLETE, run.engine.state.status)
+        run.engine.finishRest()
+        run.play(frames, offset = 40_000) // still believed in the next set of the same exercise
+        assertEquals("plan-04", run.engine.state.next?.planned?.id)
+        run.engine.finishRest()
+        run.play(frames.filter { it.t < 8_000 }, offset = 80_000)
+        assertNotNull(run.engine.state.different) // but not for another exercise
+    }
+
+    @Test
+    fun aPlanForOneSideIgnoresTheOther() {
+        val run = Run(TestModels("13"), planned("09")).play(recording("exercise-13").frames)
+        assertEquals(0, run.engine.state.repCount)
+        assertEquals("13", run.engine.state.different?.id)
+    }
+
+    /** Both legs doing the same thing at once is one rep, not two. */
+    @Test
+    fun bothSidesTogetherCountOnce() {
+        val both = recording("exercise-01").frames.map { f ->
+            val w = f.world!!.toMutableList()
+            for (i in listOf(25, 27)) w[i + 1] = List(3) { w[24][it] + w[i][it] - w[23][it] }
+            f.copy(world = w)
+        }
+        val run = Run(TestModels("01"), picked("01")).play(both)
+        assertEquals(4, run.engine.state.repCount)
+        assertEquals(1, run.states.mapNotNull { it.exercise }.toSet().size)
+        run.engine.end()
+        assertEquals(4, run.engine.result().sets.sumOf { it.reps.size })
+    }
+
+    @Test
+    fun changingSidesInTheMiddleKeepsTwoCounts() {
+        val run = Run(TestModels("01"), picked("01")).play(recording("exercise-01").frames)
+        run.play(recording("exercise-05").frames, offset = 40_000)
+        assertEquals("05", run.engine.state.exercise?.id)
+        assertEquals(4, run.engine.state.repCount)
+        run.engine.end()
+        assertEquals(listOf("01" to 4, "05" to 4), run.engine.result().sets.map { it.exerciseId to it.reps.size })
+    }
+
+    /** What a stiff or careful patient does. The policy's own limits miss all of these. */
+    @Test
+    fun smallAndNotFullyReturnedRepsCount() {
+        fun reps(pause: Double, depth: (Double) -> Double) =
+            Run(TestModels("04"), picked("04")).play(
+                (0L..22_000L step 67).map { t -> lyingKnee(t, ((t / 1000.0 - 3) / 4).let { if (it < pause) 0.0 else depth(it) }) },
+            ).engine.state.repCount
+        val bend = { u: Double -> 0.5 - 0.5 * kotlin.math.cos(2 * Math.PI * u) }
+        assertEquals(4, reps(0.0) { if (it < 4) 0.35 * bend(it) else 0.0 }, "a third of the typical movement")
+        // Comes back 60% of the way, then goes out again.
+        val far = reps(0.0) { u -> if (u < 0.5) bend(u) else if (u < 4.0) 0.4 + 0.6 * bend(u) else 0.4 }
+        assertEquals(4, far, "not fully returned")
+        assertEquals(4, reps(0.0) { if (it < 4) bend(it) else 0.0 }, "slow and full: no rep counts twice")
+    }
+
+    @Test
+    fun noiseAndFidgetingDoNotCount() {
+        val random = java.util.Random(1)
+        val frames = (0L..30_000L step 67).map {
+            lyingKnee(it, 0.05 * random.nextGaussian() + 0.06 * kotlin.math.sin(it / 700.0)) // about 5 and 6 degrees
+        }
+        assertEquals(0, Run(TestModels("04"), picked("04")).play(frames).engine.state.repCount)
+        for (exercise in exercisesFrom(bundle)) {
+            val rest = recording("exercise-${exercise.id}").frames.filter { it.t < 4_500 }
+            val run = Run(TestModels(exercise.id), picked(exercise.id))
+            repeat(5) { run.play(rest, offset = it * 4_567L) }
+            assertEquals(0, run.engine.state.repCount, "exercise ${exercise.id} at rest")
+        }
+    }
+
+    @Test
+    fun skippingGoesOnWithTheNextExercise() {
+        val frames = recording("exercise-01").frames
+        val run = Run(TestModels("01"), planned("01", sets = 2), planned("09")).play(frames.filter { it.t < 12_000 })
+        assertTrue(run.engine.state.repCount in 1..3)
+        run.engine.pause()
+        run.engine.skipExercise()
+        assertEquals(SessionStatus.GET_READY, run.engine.state.status)
+        assertEquals("plan-09", run.engine.state.target.planned.id)
+        assertEquals(0, run.engine.state.repCount)
+        run.engine.skipExercise()
+        assertEquals(SessionStatus.DONE, run.engine.state.status)
+        assertFalse(run.engine.result().completed)
+        assertEquals(listOf("01"), run.engine.result().sets.map { it.exerciseId })
+    }
+
     /** When the patient reaches the end of a typical rep, the guide and the limb should meet. */
     @Test
     fun guideShowsWhereATypicalRepEnds() {
         for (exercise in exercisesFrom(bundle)) {
-            val run = Run(ScriptedModels(exercise.id)).play(recording("exercise-${exercise.id}").frames)
+            val run = Run(ScriptedModels(exercise.id), picked(exercise.id)).play(recording("exercise-${exercise.id}").frames)
             val tip = exercise.chain.last()
             val distances = run.overlays.mapNotNull { o ->
                 val g = o.guide ?: return@mapNotNull null
@@ -132,10 +272,10 @@ class LiveSessionEngineTest {
         var wrong = 0
         for (exercise in exercisesFrom(bundle).filter { it.angleShown }) {
             val frames = recording("exercise-${exercise.id}").frames
-            val right = Run(ScriptedModels(exercise.id)).play(frames).states.mapNotNull { it.typicalRange }.last()
+            val right = Run(ScriptedModels(exercise.id), picked(exercise.id)).play(frames).states.mapNotNull { it.typicalRange }.last()
             // The clip is at rest until 4.5 s. Later starts begin in the first rep.
             for (skip in 2000L..6000L step 200) {
-                val run = Run(ScriptedModels(exercise.id)).play(frames.filter { it.t >= skip })
+                val run = Run(ScriptedModels(exercise.id), picked(exercise.id)).play(frames.filter { it.t >= skip })
                 assertTrue(run.states.last().repCount >= 2,
                     "exercise ${exercise.id} from $skip: ${run.states.last().repCount} reps")
                 starts++
@@ -153,14 +293,14 @@ class LiveSessionEngineTest {
 
     /** The real recognizer is confident about an empty picture. The app must not believe it. */
     @Test
-    fun nothingIsRecognizedWithoutABody() {
+    fun nothingHappensWithoutABody() {
         val empty = recording("exercise-08").frames.map { it.copy(landmarks = emptyList(), world = null) }
-        assertEquals(listOf(SessionStatus.GET_READY), Run(TestModels("08")).play(empty).phases)
+        assertEquals(listOf(SessionStatus.GET_READY), Run(TestModels("09"), picked("08")).play(empty).phases)
         // Someone who leaves right after settling.
-        val run = Run(TestModels("08")).play(recording("exercise-08").frames.filter { it.t < 1_300 })
-        assertEquals(SessionStatus.DETECTING, run.engine.state.status)
+        val run = Run(TestModels("09"), picked("08")).play(recording("exercise-08").frames.filter { it.t < 1_300 })
+        assertEquals(SessionStatus.COUNTING, run.engine.state.status)
         run.play(empty.filter { it.t >= 1_300 })
-        assertTrue(run.states.all { it.exercise == null && it.repCount == 0 })
+        assertTrue(run.states.all { it.different == null && it.repCount == 0 })
         assertEquals(SessionStatus.LOST_BODY, run.engine.state.status)
     }
 
@@ -168,7 +308,7 @@ class LiveSessionEngineTest {
     fun lyingKneeBendGuideRaisesTheKneeAndKeepsTheFootOnTheBed() {
         for (id in listOf("04", "08")) {
             val chain = exercisesFrom(bundle).first { it.id == id }.chain
-            val run = Run(ScriptedModels(id)).play(recording("exercise-$id").frames)
+            val run = Run(ScriptedModels(id), picked(id)).play(recording("exercise-$id").frames)
             for (o in run.overlays) {
                 val points = (o.guide ?: continue).points
                 val (hip, knee, foot) = chain.map(points::getValue)
@@ -179,60 +319,8 @@ class LiveSessionEngineTest {
     }
 
     @Test
-    fun repsDuringDetectionAreCaughtUpOnce() {
-        // Recognition takes 15 s here, about two reps in.
-        val run = Run(ScriptedModels("01", delaySteps = 225)).play(recording("exercise-01").frames)
-        val counts = run.states.map { it.repCount }
-        val jump = counts.zipWithNext().maxOf { (a, b) -> b - a }
-        assertTrue(jump >= 2, "caught up $jump")
-        assertEquals(4, counts.last())
-    }
-
-    @Test
-    fun lowConfidenceKeepsTheExerciseAndItsCount() {
-        val models = TestModels("01")
-        val frames = recording("exercise-01").frames
-        val run = Run(models).play(frames.filter { it.t < 14_000 })
-        val before = run.engine.state.repCount
-        assertTrue(before >= 1)
-        models.exerciseId = null
-        run.play(frames.filter { it.t >= 14_000 })
-        assertEquals("01", run.engine.state.exercise?.id)
-        assertEquals(4, run.engine.state.repCount)
-    }
-
-    @Test
-    fun aBriefWrongGuessIsIgnoredButAHeldOneSwitches() {
-        val models = TestModels("01")
-        val frames = recording("exercise-01").frames
-        val run = Run(models).play(frames.filter { it.t < 10_000 })
-        models.exerciseId = "05"
-        run.play(frames.filter { it.t in 10_000..12_500 }) // 1 s to become stable, then under 3 s
-        assertEquals("01", run.engine.state.exercise?.id)
-        models.exerciseId = "01"
-        run.play(frames.filter { it.t > 12_500 })
-        assertTrue(run.states.mapNotNull { it.exercise?.id }.toSet() == setOf("01"))
-        assertEquals(4, run.engine.state.repCount)
-    }
-
-    @Test
-    fun switchingExerciseKeepsSeparateCounts() {
-        val models = TestModels("01")
-        val first = recording("exercise-01").frames
-        val run = Run(models, planned("01", reps = 10), planned("09", reps = 10)).play(first)
-        models.exerciseId = "09"
-        val second = recording("exercise-09").frames
-        run.play(second, offset = first.last().t + 67)
-        assertEquals("09", run.engine.state.exercise?.id)
-        assertEquals(4, run.engine.state.repCount)
-        run.engine.end()
-        assertEquals(listOf("01" to 4, "09" to 4), run.engine.result().sets.map { it.exerciseId to it.reps.size })
-        assertFalse(run.engine.result().completed)
-    }
-
-    @Test
     fun smallRangeGivesTheTypicalRangeCueOnTheRightJoint() {
-        val run = Run(TestModels("01")).play(recording("small-range-01").frames)
+        val run = Run(TestModels("01"), picked("01")).play(recording("small-range-01").frames)
         val cues = run.states.mapNotNull { it.activeCue }.distinct()
         assertEquals("below_typical", cues.first().id)
         assertEquals(LandmarkName.LEFT_KNEE, cues.first().joint)
@@ -241,10 +329,10 @@ class LiveSessionEngineTest {
         assertTrue(run.overlays.any { it.problemJoint == LandmarkName.LEFT_KNEE })
     }
 
-    /** Reps that turn around half-way back are incomplete; clean ones never are (see the main check). */
+    /** Reps that turn around before half-way back are incomplete; clean ones never are (see the main check). */
     @Test
     fun turningBackEarlyGivesTheIncompleteReturnCue() {
-        val run = Run(TestModels("04")).play((0L..16_000L step 67).map { lyingKnee(it, turningEarly(it)) })
+        val run = Run(TestModels("04"), picked("04")).play((0L..16_000L step 67).map { lyingKnee(it, turningEarly(it)) })
         assertTrue(run.states.any { it.activeCue?.id == "incomplete_return" }, "${run.engine.state.repCount} reps")
         // None of them came back: nothing counts and nothing unlocks.
         assertTrue(run.states.all { it.repCount == 0 && it.status != SessionStatus.GUIDED })
@@ -255,13 +343,13 @@ class LiveSessionEngineTest {
         assertTrue(set.incompleteReps >= 3, "${set.incompleteReps}")
     }
 
-    /** Out to the end, then only between the end and about half-way back. */
+    /** Out to the end, then only between the end and a third of the way back. */
     private fun turningEarly(t: Long): Double {
         val s = (t - 4_500) / 1000.0
         return when {
             s < 0 -> 0.0
             s < 2 -> s / 2
-            else -> 0.75 + 0.25 * kotlin.math.cos(Math.PI * (s - 2) / 1.5)
+            else -> 0.82 + 0.18 * kotlin.math.cos(Math.PI * (s - 2) / 1.5)
         }
     }
 
@@ -276,7 +364,7 @@ class LiveSessionEngineTest {
             val d = turningEarly(t)
             return rest.copy(t = t, world = rest.world!!.zip(far.world!!) { a, b -> a.zip(b) { x, y -> x + d * (y - x) } })
         }
-        val run = Run(TestModels("10")).play((0L..16_000L step 67).map(::between))
+        val run = Run(TestModels("10"), picked("10")).play((0L..16_000L step 67).map(::between))
         assertTrue(run.states.any { it.activeCue?.id == "incomplete_return" })
         assertTrue(run.states.all { it.repCount == 0 })
     }
@@ -284,7 +372,7 @@ class LiveSessionEngineTest {
     /** The model's name for the movement is there from the first moment, and still nothing counts too early. */
     @Test
     fun walkingInAndSittingDownNeverCounts() {
-        val run = Run(TestModels("01")).play(recording("walk-in-01").frames)
+        val run = Run(TestModels("01"), picked("01")).play(recording("walk-in-01").frames)
         val start = run.states.indexOfFirst { it.status != SessionStatus.GET_READY }
         val at = recording("walk-in-01").frames[start / 2].t
         assertTrue(at in 5_500..8_000, "ready at $at ms") // seated at 5.5 s, first rep at 10 s
@@ -294,19 +382,32 @@ class LiveSessionEngineTest {
     }
 
     @Test
-    fun someoneWhoNeverHoldsStillCanBeginAfterTenSeconds() {
+    fun someoneWhoNeverHoldsStillCanBeginAfterEightSeconds() {
         val walking = recording("walk-in-01").frames.filter { it.t < 4_000 }
-        val run = Run(TestModels(null))
-        repeat(2) { run.play(walking, offset = it * 4_000L) }
+        val run = Run(TestModels(null), picked("01")).play(walking)
         assertEquals(listOf(SessionStatus.GET_READY), run.phases)
-        repeat(2) { run.play(walking, offset = (it + 2) * 4_000L) }
-        assertEquals(listOf(SessionStatus.GET_READY, SessionStatus.DETECTING), run.phases)
+        run.play(walking, offset = 4_000L)
+        run.play(walking, offset = 8_000L)
+        assertEquals(listOf(SessionStatus.GET_READY, SessionStatus.COUNTING), run.phases)
+    }
+
+    /** Moving the arms while settling must not hold up a leg exercise. */
+    @Test
+    fun onlyTheSelectedLimbHasToHoldStill() {
+        val rest = recording("exercise-01").frames.filter { it.t < 3_000 }
+        val waving = rest.map { f ->
+            val w = f.world!!.toMutableList()
+            w[15] = List(3) { w[13][it] + if (it == 0) 0.25 * kotlin.math.sin(f.t / 200.0) else 0.1 }
+            f.copy(world = w)
+        }
+        assertEquals(SessionStatus.COUNTING, Run(TestModels("01"), picked("01")).play(waving).engine.state.status)
+        assertEquals(SessionStatus.GET_READY, Run(TestModels("09"), picked("09")).play(waving).engine.state.status)
     }
 
     @Test
     fun nothingStartsWithoutAVisibleLimb() {
         val hidden = recording("exercise-01").frames.map { f -> f.copy(landmarks = f.landmarks.map { it.copy(visibility = 0.2) }) }
-        assertEquals(listOf(SessionStatus.GET_READY), Run(TestModels("01")).play(hidden).phases)
+        assertEquals(listOf(SessionStatus.GET_READY), Run(TestModels("01"), picked("01")).play(hidden).phases)
     }
 
     /** Before the first complete rep there is nothing to draw, in every clip and whatever the model says. */
@@ -314,7 +415,7 @@ class LiveSessionEngineTest {
     fun theOverlayStaysEmptyUntilTheFirstCompleteRep() {
         for (exercise in exercisesFrom(bundle)) {
             for (models in listOf(ScriptedModels(exercise.id), TestModels(exercise.id))) {
-                val engine = LiveSessionEngine(bundle, models, SessionPlan()).also { it.start() }
+                val engine = LiveSessionEngine(bundle, models, SessionPlan(listOf(picked(exercise.id)))).also { it.start() }
                 var drawn = 0
                 for (f in recording("exercise-${exercise.id}").frames) {
                     engine.tick(f.t)
@@ -333,26 +434,22 @@ class LiveSessionEngineTest {
         }
     }
 
-    /** The overlay is earned once per exercise, and kept through a lost body, a pause and the next set. */
+    /** The overlay is earned once per exercise, and kept in its next set. */
     @Test
     fun theOverlayIsRememberedPerExercise() {
         val models = TestModels("01")
         val first = recording("exercise-01").frames
         val run = Run(models, planned("01", sets = 2), planned("09")).play(first)
         run.engine.finishRest()
-        var offset = first.last().t + 1_000
         run.states.clear()
-        run.play(first.filter { it.t < 9_000 }, offset)
-        assertEquals(listOf(SessionStatus.GET_READY, SessionStatus.DETECTING, SessionStatus.GUIDED), run.phases)
-        assertNotNull(run.engine.overlay.pose)
-        assertEquals(0, run.engine.state.repCount)
-
+        run.play(first, offset = 40_000)
+        assertEquals(listOf(SessionStatus.GET_READY, SessionStatus.GUIDED, SessionStatus.SET_COMPLETE), run.phases)
+        run.engine.finishRest()
         models.exerciseId = "09"
-        offset += 10_000
         run.states.clear()
-        run.play(recording("exercise-09").frames, offset)
+        run.play(recording("exercise-09").frames, offset = 80_000)
         assertEquals(
-            listOf(SessionStatus.GUIDED, SessionStatus.COUNTING, SessionStatus.GUIDED, SessionStatus.SET_COMPLETE),
+            listOf(SessionStatus.GET_READY, SessionStatus.COUNTING, SessionStatus.GUIDED, SessionStatus.SET_COMPLETE),
             run.phases,
         )
     }
@@ -370,13 +467,13 @@ class LiveSessionEngineTest {
                 else -> 0.5 - 0.5 * kotlin.math.cos(Math.PI * (s - 17.5) / 1.5)
             }
         }
-        val run = Run(TestModels("04")).play((0L..end step 67).map { lyingKnee(it, depth(it)) })
+        val run = Run(TestModels("04"), picked("04")).play((0L..end step 67).map { lyingKnee(it, depth(it)) })
         assertTrue(run.states.any { it.needsStart }, "never asked to hold still: ${run.phases}")
         val firstRange = run.states.indexOfFirst { it.typicalRange != null }
         assertTrue(firstRange >= 0, "never learned")
         assertTrue(run.states.take(firstRange).any { it.needsStart })
         assertFalse(run.engine.state.needsStart)
-        val right = Run(TestModels("04")).play((0L..9_000L step 67).map { lyingKnee(it, if (it < 4_000) 0.0 else depth(it + 13_500)) })
+        val right = Run(TestModels("04"), picked("04")).play((0L..9_000L step 67).map { lyingKnee(it, if (it < 4_000) 0.0 else depth(it + 13_500)) })
             .states.mapNotNull { it.typicalRange }.last()
         val shown = run.states[firstRange].typicalRange!!
         assertTrue(abs(shown.low - right.low) < 8 && abs(shown.high - right.high) < 8, "$shown instead of $right")
@@ -386,14 +483,14 @@ class LiveSessionEngineTest {
 
     @Test
     fun fastRepsGiveTheTooFastCueAtMostEveryTenSeconds() {
-        val run = Run(TestModels("09")).play(recording("too-fast-09").frames)
+        val run = Run(TestModels("09"), picked("09")).play(recording("too-fast-09").frames)
         assertEquals(setOf("too_fast"), run.states.mapNotNull { it.activeCue?.id }.toSet())
         assertEquals(1, run.engine.state.cueSerial)
     }
 
     @Test
     fun leavingTheFramePausesCountingAndSkipsTheUnseenRep() {
-        val run = Run(TestModels("01")).play(recording("out-of-frame-01").frames)
+        val run = Run(TestModels("01"), picked("01")).play(recording("out-of-frame-01").frames)
         val lost = run.states.filter { it.status == SessionStatus.LOST_BODY }
         assertTrue(lost.isNotEmpty())
         assertTrue(lost.all { it.activeCue == null && it.angle == null })
@@ -409,14 +506,14 @@ class LiveSessionEngineTest {
         val frames = recording("exercise-09").frames.map { f ->
             f.copy(landmarks = f.landmarks.mapIndexed { i, l -> if (i >= 25) l.copy(visibility = 0.1) else l })
         }
-        val run = Run(TestModels("09")).play(frames)
+        val run = Run(TestModels("09"), picked("09")).play(frames)
         assertTrue(run.states.none { it.status == SessionStatus.LOST_BODY })
         assertEquals(4, run.engine.state.repCount)
     }
 
     @Test
     fun tiltStopsAnglesAndCounting() {
-        val run = Run(TestModels("09"))
+        val run = Run(TestModels("09"), picked("09"))
         run.engine.setTilted(true)
         run.play(recording("exercise-09").frames)
         assertTrue(run.engine.state.tilted)
@@ -429,11 +526,11 @@ class LiveSessionEngineTest {
     fun thirtyFpsCameraGivesTheSameCountAsFifteen() {
         val frames = recording("exercise-04").frames
         val doubled = frames.zipWithNext().flatMap { (a, b) -> listOf(a, a.copy(t = (a.t + b.t) / 2)) } + frames.last()
-        assertEquals(4, Run(TestModels("04")).play(doubled).engine.state.repCount)
+        assertEquals(4, Run(TestModels("04"), picked("04")).play(doubled).engine.state.repCount)
     }
 
     @Test
-    fun restThenNextSetMayBeAnotherExercise() {
+    fun theRestLeadsToTheNextExercise() {
         val models = TestModels("01")
         val first = recording("exercise-01").frames
         val run = Run(models, planned("01"), planned("16")).play(first)
@@ -442,7 +539,7 @@ class LiveSessionEngineTest {
         var now = first.last().t
         repeat(10) { now += 1000; run.engine.tick(now) }
         assertEquals(SessionStatus.GET_READY, run.engine.state.status)
-        assertNull(run.engine.state.exercise)
+        assertEquals("plan-16", run.engine.state.target.planned.id)
         models.exerciseId = "16"
         run.play(recording("exercise-16").frames, offset = now + 10)
         run.engine.tick(now + 1_000_000)
@@ -454,7 +551,7 @@ class LiveSessionEngineTest {
     @Test
     fun pauseStopsEverythingAndKeepsTheCount() {
         val frames = recording("exercise-01").frames
-        val run = Run(TestModels("01")).play(frames.filter { it.t < 18_500 })
+        val run = Run(TestModels("01"), picked("01")).play(frames.filter { it.t < 18_500 })
         val before = run.engine.state.repCount
         assertEquals(2, before)
         run.engine.pause()
@@ -482,98 +579,46 @@ class LiveSessionEngineTest {
         assertEquals(left, run.engine.state.secondsLeft)
     }
 
-    /** Three planned exercises, one extra, and one done on the wrong side. */
     @Test
-    fun everyExerciseGetsItsOwnTarget() {
+    fun thePlanIsWorkedThroughInOrder() {
         val models = TestModels("01")
-        val run = Run(models, planned("01", sets = 2, setsDone = 1), planned("09", reps = 3), planned("12", anySide = true))
+        val run = Run(
+            models, planned("04", setsDone = 1), planned("01", sets = 2, setsDone = 1), planned("09", reps = 3),
+            planned("12", anySide = true),
+        )
         var offset = 0L
-        fun perform(id: String): SessionState {
+        fun perform(id: String) {
             models.exerciseId = id
-            run.states.clear()
             val frames = recording("exercise-$id").frames
             run.play(frames, offset)
             offset += frames.last().t + 1_000
-            return run.states.last { it.exercise?.id == id && it.status.following }
+            assertEquals(SessionStatus.SET_COMPLETE, run.engine.state.status, id)
+            run.engine.finishRest()
         }
-
-        val knee = perform("01")
-        assertEquals(Triple("plan-01", 2, 2), knee.target!!.let { Triple(it.planned.id, it.set, it.sets) })
-        assertNull(knee.extra)
-        assertEquals("plan-09", run.engine.state.next?.planned?.id)
-        run.engine.finishRest()
-
-        val extra = perform("03")
-        assertNull(extra.target)
-        assertEquals(ExtraReason.NOT_PLANNED, extra.extra)
-        assertEquals(4, extra.repCount)
-
-        val wrongSide = perform("13")
-        assertNull(wrongSide.target)
-        assertEquals(ExtraReason.OTHER_SIDE, wrongSide.extra)
-        assertEquals(
-            "This looks like the other side. Your plan says Shoulder flexion, left.", wrongSide.otherSideText,
-        )
-        assertEquals(4, wrongSide.repCount)
-
-        assertNull(perform("09").otherSideText)
-        assertEquals(SessionStatus.SET_COMPLETE, run.engine.state.status)
-        assertEquals(3, run.engine.state.repCount)
-        assertEquals("plan-12", run.engine.state.next?.planned?.id)
-        run.engine.finishRest()
-
-        assertEquals("plan-12", perform("16").target?.planned?.id) // either side counts
-        assertEquals(SessionStatus.SET_COMPLETE, run.engine.state.status)
-        assertNull(run.engine.state.next)
-        run.engine.finishRest()
+        assertEquals("plan-01" to 2, run.engine.state.target.let { it.planned.id to it.set })
+        perform("01")
+        perform("09")
+        perform("16") // either side counts
         assertEquals(SessionStatus.DONE, run.engine.state.status)
-        val result = run.engine.result()
-        assertTrue(result.completed)
-        assertEquals(
-            setOf(
-                listOf("01", "plan-01", 1, 4, 4), listOf("09", "plan-09", 0, 3, 3), listOf("16", "plan-12", 0, 4, 4),
-                listOf("03", null, 0, null, 4), listOf("13", null, 0, null, 4),
-            ),
-            result.sets.map { listOf(it.exerciseId, it.planItemId, it.setIndex, it.targetReps, it.reps.size) }.toSet(),
-        )
-        assertEquals(5, result.sets.size)
-    }
-
-    @Test
-    fun anOpenSetGoesOnAfterAnotherExerciseWasFinished() {
-        val models = TestModels("01")
-        val knee = recording("exercise-01").frames
-        val arm = recording("exercise-09").frames
-        val run = Run(models, planned("01", reps = 6), planned("09")).play(knee)
-        models.exerciseId = "09"
-        run.play(arm, offset = 40_000)
-        assertEquals(SessionStatus.SET_COMPLETE, run.engine.state.status)
-        assertEquals("plan-01" to 1, run.engine.state.next?.let { it.planned.id to it.set })
-        run.engine.finishRest()
-        models.exerciseId = "01"
-        run.play(knee, offset = 90_000)
         assertTrue(run.engine.result().completed)
-        assertEquals(listOf("09" to 4, "01" to 6), run.engine.result().sets.map { it.exerciseId to it.reps.size })
+        assertEquals(
+            listOf(listOf("01", "plan-01", 1, 4, 4), listOf("09", "plan-09", 0, 3, 3), listOf("16", "plan-12", 0, 4, 4)),
+            run.engine.result().sets.map { listOf(it.exerciseId, it.planItemId, it.setIndex, it.targetReps, it.reps.size) },
+        )
     }
 
     @Test
-    fun finishedAndMissingPlansCountWithoutATarget() {
-        val frames = recording("exercise-01").frames
-        val done = Run(TestModels("01"), planned("01", sets = 2, setsDone = 2)).play(frames)
-        assertEquals(ExtraReason.SETS_DONE, done.engine.state.extra)
-        val none = Run(TestModels("01")).play(frames)
-        assertEquals(ExtraReason.NO_PLAN, none.engine.state.extra)
-        for (run in listOf(done, none)) {
-            assertEquals(4, run.engine.state.repCount)
-            assertEquals(SessionStatus.GUIDED, run.engine.state.status) // runs until the patient ends it
-            run.engine.end()
-            assertTrue(run.engine.result().completed)
-        }
+    fun aPickedExerciseRunsUntilThePatientEndsIt() {
+        val run = Run(TestModels("01"), picked("01")).play(recording("exercise-01").frames)
+        assertEquals(SessionStatus.GUIDED, run.engine.state.status)
+        run.engine.end()
+        assertTrue(run.engine.result().completed)
+        assertNull(run.engine.result().sets.single().targetReps)
     }
 
     @Test
     fun cameraStallCountsAsLostBody() {
-        val run = Run(TestModels("01")).play(recording("exercise-01").frames.filter { it.t < 6_000 })
+        val run = Run(TestModels("01"), picked("01")).play(recording("exercise-01").frames.filter { it.t < 6_000 })
         run.engine.tick(6_500)
         run.engine.tick(7_600)
         assertEquals(SessionStatus.LOST_BODY, run.engine.state.status)
@@ -582,7 +627,7 @@ class LiveSessionEngineTest {
     @Test
     fun darkPictureAsksForLightAfterASecond() {
         val dark = recording("exercise-01").frames.take(30).map { it.copy(luma = 20.0) }
-        val run = Run(TestModels("01")).play(dark.take(10))
+        val run = Run(TestModels("01"), picked("01")).play(dark.take(10))
         assertFalse(run.engine.state.needsLight)
         run.play(dark.drop(10))
         assertTrue(run.engine.state.needsLight)
@@ -590,7 +635,7 @@ class LiveSessionEngineTest {
 
     @Test
     fun typicalRangeIsInTheAnglesPatientsSee() {
-        val run = Run(TestModels("09")).play(recording("exercise-09").frames)
+        val run = Run(TestModels("09"), picked("09")).play(recording("exercise-09").frames)
         val range = assertNotNull(run.engine.state.typicalRange)
         // The same from the first rep to the last: it must not wander while the patient moves.
         assertEquals(1, run.states.mapNotNull { it.typicalRange }.distinct().size)

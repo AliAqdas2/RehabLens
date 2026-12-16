@@ -6,7 +6,6 @@ import com.rehablens.core.counter.RepEvent
 import com.rehablens.core.cues.CueArbiter
 import com.rehablens.core.cues.formatCue
 import com.rehablens.core.cues.repCues
-import com.rehablens.core.decision.StableDecider
 import com.rehablens.core.features.RecRingBuffer
 import com.rehablens.core.features.recFeatures
 import java.util.Locale
@@ -26,9 +25,9 @@ class OverlayFrame(
 /**
  * The whole live session, without camera or UI. Feed it poses with [onFrame] and time with [tick].
  *
- * The session waits until the patient has settled, then the recognizer decides which of the 16 exercises
- * is being done. Because it needs a few seconds, recent samples are kept and counted once the exercise is
- * known. The first complete rep turns on the skeleton and the guide. The plan only supplies the targets.
+ * The plan says which exercise is next, and only that one is counted. Left and right are followed together
+ * unless the plan names a side. The recognizer only notices when the patient clearly does something else.
+ * The first complete rep turns on the skeleton and the guide.
  * Safe to call from several threads.
  */
 class LiveSessionEngine(
@@ -38,24 +37,45 @@ class LiveSessionEngine(
 ) {
     private val exercises = exercisesFrom(bundle)
     private val smoother = PoseSmoother()
-    private val decider = StableDecider(bundle.policy.decision.pMin, bundle.policy.decision.dwellSteps)
     private var recWindow = RecRingBuffer()
     private val arbiter = CueArbiter(bundle.policy.cueCooldownS)
-    private val ready = ReadyCheck()
 
-    private val planned = plan.exercises
-    /** Sets done per planned exercise, by its ID. */
-    private val done = planned.associateTo(HashMap()) { it.id to it.setsDone }
+    private val planned = plan.exercises.also { require(plan.hasWork) { "There is nothing to do" } }
 
-    /** Exercises with a complete rep in this session. */
+    /** Sets done of each planned exercise, in the same order. */
+    private val done = planned.map { it.setsDone }.toIntArray()
+    private val skipped = HashSet<PlannedExercise>()
+
+    /** Names of exercises with a complete rep in this session. */
     private val unlocked = HashSet<String>()
 
-    /** Samples of this stretch of tracking, newest last. */
-    private val history = ArrayDeque<Sample>()
-    private val trackers = LinkedHashMap<String, ExerciseTracker>()
-    private var current: ExerciseTracker? = null
-    private var guide: GuideBuilder? = null
-    private var otherSteps = 0
+    /** The side that was last used for each exercise. */
+    private val lastSide = HashMap<String, String>()
+
+    /** One side of the selected exercise. */
+    private inner class Limb(val exercise: Exercise) {
+        val tracker = ExerciseTracker(exercise, models, bundle.policy.minChainVisibility)
+        val guide = GuideBuilder(exercise)
+        var last: RepEvent? = null
+
+        /** Reps since the other side had one. */
+        var inARow = 0
+    }
+
+    /** A rep that ended while the recognizer disagreed. Decided once it is sure. */
+    private class Held(val limb: Limb, val rep: Rep, val tS: Double)
+
+    private var limbs = emptyList<Limb>()
+    private var active: Limb? = null
+    private var ready = ReadyCheck(emptyList())
+    private var check = MovementCheck(emptyList(), exercises)
+    private var checkOff = false
+    private val held = mutableListOf<Held>()
+    private var lastRep = "-"
+
+    /** The last moments before the patient was ready. */
+    private val lead = ArrayDeque<Sample>()
+    private val bodyFound = ArrayDeque<Boolean>()
     private var nextSampleMs: Double? = null
 
     private var started = false
@@ -74,12 +94,16 @@ class LiveSessionEngine(
     private val finished = mutableListOf<SetResult>()
 
     @Volatile
-    var state = SessionState(SessionStatus.GET_READY)
+    var state = SessionState(SessionStatus.GET_READY, nextSet(planned.first { it.open }))
         private set
 
     @Volatile
     var overlay = OverlayFrame(null)
         private set
+
+    init {
+        select(state.target)
+    }
 
     /** Begin waiting for the patient. Until then nothing happens. */
     @Synchronized
@@ -90,8 +114,7 @@ class LiveSessionEngine(
     /** True while poses are needed. The source can rest otherwise. */
     val needsPoses: Boolean
         get() = when (state.status) {
-            SessionStatus.GET_READY, SessionStatus.DETECTING, SessionStatus.COUNTING, SessionStatus.GUIDED,
-            SessionStatus.LOST_BODY -> true
+            SessionStatus.GET_READY, SessionStatus.COUNTING, SessionStatus.GUIDED, SessionStatus.LOST_BODY -> true
             SessionStatus.PAUSED, SessionStatus.SET_COMPLETE, SessionStatus.DONE -> false
         }
 
@@ -140,10 +163,11 @@ class LiveSessionEngine(
 
     /** Only the working limb has to be visible: seated and lying patients may not show everything. */
     private fun limbSeen(pose: SmoothedPose): Boolean {
-        val exercise = current?.exercise
-        if (exercise != null) return exercise.chain.all { pose[it] != null }
-        return exercises.any { e -> e.chain.all { pose[it] != null } }
+        val known = active?.takeIf { it.tracker.completeReps > 0 }
+        return if (known != null) known.seenIn(pose) else limbs.any { it.seenIn(pose) }
     }
+
+    private fun Limb.seenIn(pose: SmoothedPose) = exercise.chain.all { pose[it] != null }
 
     private fun updateStatus(t: Long, seen: Boolean) {
         if (seen) {
@@ -161,10 +185,8 @@ class LiveSessionEngine(
     }
 
     /** What following the patient means right now. */
-    private fun following(): SessionStatus {
-        val id = current?.exercise?.id ?: return SessionStatus.DETECTING
-        return if (id in unlocked) SessionStatus.GUIDED else SessionStatus.COUNTING
-    }
+    private fun following(): SessionStatus =
+        if (state.target.planned.exerciseName in unlocked) SessionStatus.GUIDED else SessionStatus.COUNTING
 
     /** Turn camera frames into the steady 15 Hz steps the models were trained on. */
     private fun sample(frame: PoseFrame, seen: Boolean) {
@@ -197,125 +219,177 @@ class LiveSessionEngine(
     }
 
     private fun step(s: Sample, seen: Boolean) {
-        history.addLast(s)
-        val keep = if (s.counts) HISTORY_S else LEAD_S
-        while (history.first().tS < s.tS - keep) history.removeFirst()
+        bodyFound.addLast(s.detected)
+        if (bodyFound.size > SEEN_STEPS) bodyFound.removeFirst()
         if (!s.counts) {
+            lead.addLast(s)
+            while (lead.first().tS < s.tS - LEAD_S) lead.removeFirst()
             // Walking in and sitting down end here: counting starts with the next sample.
             if (ready.feed(s, seen)) {
+                for (limb in limbs) lead.forEach { limb.tracker.feed(it) }
+                lead.clear()
                 sinceFrameMs = 0
                 state = state.copy(status = following())
             }
             return
         }
         recWindow.push(recFeatures(s.world, s.vis, s.detected))
-        val stable = decider.update(if (bodySeen()) models.recognize(recWindow.asFlat()) else null)
-
-        val tracker = current
-        if (tracker != null) {
-            tracker.feed(s, measurable = state.status.following)?.let { onRep(tracker, it, s.tS) }
-            if (state.status == SessionStatus.SET_COMPLETE) return
+        if (!checkOff) {
+            check.feed(if (bodySeen()) models.recognize(recWindow.asFlat()) else null)
+            if (check.different !== state.different) {
+                if (check.different != null) clearCue()
+                state = state.copy(different = check.different)
+            }
+            settleHeld()
+            if (!state.status.following && state.status != SessionStatus.LOST_BODY) return
         }
-        // Low confidence keeps the current exercise. Only another one, held for a while, replaces it.
-        val found = stable?.let { exercises[it] }
-        if (found == null || found === tracker?.exercise) {
-            otherSteps = 0
-        } else if (tracker == null || ++otherSteps >= SWITCH_STEPS) {
-            switchTo(found)
+        for (limb in limbs) {
+            val rep = limb.tracker.feed(s, measurable = state.status.following) ?: continue
+            onRep(limb, rep, s.tS)
+            if (state.status == SessionStatus.SET_COMPLETE) return
         }
     }
 
     /** The recognizer names some exercise even for an empty picture, so only ask it about a visible body. */
-    private fun bodySeen(): Boolean {
-        val recent = history.takeLast(SEEN_STEPS)
-        return state.status.following && recent.size == SEEN_STEPS &&
-            recent.count { it.detected } >= SEEN_STEPS * SEEN_SHARE
+    private fun bodySeen(): Boolean =
+        state.status.following && bodyFound.size == SEEN_STEPS && bodyFound.count { it } >= SEEN_STEPS * SEEN_SHARE
+
+    private fun settleHeld() {
+        if (held.isEmpty() || check.doubting) return
+        val reps = held.toList()
+        held.clear()
+        if (check.different != null) {
+            lastRep = "not counted: other exercise"
+            return
+        }
+        for (h in reps) {
+            accept(h.limb, h.rep, h.tS)
+            if (state.status == SessionStatus.SET_COMPLETE) return
+        }
     }
 
-    /** Start or go back to [exercise], and count what was done while recognizing it. */
-    private fun switchTo(exercise: Exercise) {
-        val previous = current
-        clearCue()
-        otherSteps = 0
-        val tracker = trackers.getOrPut(exercise.id) {
-            ExerciseTracker(exercise, models, bundle.policy.minChainVisibility)
+    private fun onRep(limb: Limb, rep: Rep, tS: Double) {
+        when {
+            checkOff -> accept(limb, rep, tS)
+            check.different != null -> lastRep = "not counted: other exercise"
+            check.doubting -> held += Held(limb, rep, tS)
+            else -> accept(limb, rep, tS)
         }
-        // A rep already counted for the previous exercise must not count again for this one.
-        val from = maxOf(tracker.lastT, previous?.events?.lastOrNull()?.tEnd ?: Double.NEGATIVE_INFINITY)
-        tracker.breakOff()
-        current = tracker
-        guide = GuideBuilder(exercise)
-        val target = targetOf(exercise)
-        val extra = if (target == null) extraReason(exercise) else null
-        state = state.copy(
-            exercise = exercise, target = target, extra = extra,
-            otherSideText = if (extra == ExtraReason.OTHER_SIDE) otherSideText(exercise) else null,
+    }
+
+    private fun accept(limb: Limb, rep: Rep, tS: Double) {
+        val event = rep.event
+        val other = limbs.firstOrNull { it !== limb }
+        if (other?.last?.let { sameTime(it, event) } == true) {
+            lastRep = "not counted: both sides at once"
+            return
+        }
+        limb.tracker.add(rep)
+        lastRep = String.format(
+            Locale.US, "%s %s %.0f° in %.1f s", if (event.completeReturn) "counted" else "not counted: didn't come back",
+            limb.exercise.side, event.excursion, event.duration,
         )
-        showCount(tracker)
-        for (s in history) {
-            if (s.tS <= from) continue
-            val event = tracker.feed(s) ?: continue
-            if (countRep(tracker, event)) return
-        }
-    }
-
-    /** The set this exercise counts towards now. Null: count it without a target. */
-    private fun targetOf(exercise: Exercise): SetTarget? =
-        planned.firstOrNull { it.accepts(exercise) && it.open }?.let(::nextSet)
-
-    private val PlannedExercise.open: Boolean get() = done.getValue(id) < sets
-    private fun nextSet(p: PlannedExercise) = SetTarget(p, done.getValue(p.id) + 1)
-
-    private fun extraReason(exercise: Exercise): ExtraReason = when {
-        planned.isEmpty() -> ExtraReason.NO_PLAN
-        plannedForOtherSide(exercise) != null -> ExtraReason.OTHER_SIDE
-        planned.any { it.accepts(exercise) } -> ExtraReason.SETS_DONE
-        else -> ExtraReason.NOT_PLANNED
-    }
-
-    private fun plannedForOtherSide(exercise: Exercise): PlannedExercise? =
-        planned.firstOrNull { it.open && it.exerciseName == exercise.name && it.side != null && it.side != exercise.side }
-
-    private fun otherSideText(exercise: Exercise): String? = plannedForOtherSide(exercise)?.let {
-        formatCue("wrong_side", bundle.cueText, mapOf("assigned" to "${it.exerciseName}, ${it.side}"))
-    }
-
-    /** Only complete reps count and turn on the overlay. Returns true if this one finished the set. */
-    private fun countRep(tracker: ExerciseTracker, event: RepEvent): Boolean {
-        if (!event.completeReturn) return false
-        unlocked += tracker.exercise.id
-        showCount(tracker)
         val target = state.target
-        if (target == null || tracker.completeReps < target.reps) return false
-        completeSet(target)
-        return true
-    }
-
-    private fun showCount(tracker: ExerciseTracker) {
+        if (event.completeReturn) {
+            limb.last = event
+            limb.inARow++
+            other?.inARow = 0
+            unlocked += limb.exercise.name
+            // One stray rep of the other side doesn't replace the side that is being counted.
+            val before = active
+            if (before == null || before.tracker.completeReps == 0 || limb.inARow >= 2 ||
+                limb.tracker.completeReps == target.reps
+            ) {
+                active = limb
+                lastSide[limb.exercise.name] = limb.exercise.side
+            }
+        }
+        showTip(limb, event, tS)
+        val shown = active ?: return
         state = state.copy(
-            repCount = tracker.completeReps,
+            exercise = shown.exercise,
+            repCount = shown.tracker.completeReps,
             status = if (state.status.following) following() else state.status,
         )
+        if (target.reps != null && shown.tracker.completeReps >= target.reps!!) completeSet()
     }
 
-    private fun onRep(tracker: ExerciseTracker, event: RepEvent, tS: Double) {
-        val exercise = tracker.exercise
-        // The counter ends a rep while the limb is still coming back, so a completed return can look
-        // incomplete at that moment. Use the tip exactly when the rep isn't counted.
+    /** True if two reps mostly happened together, as when both legs move. */
+    private fun sameTime(a: RepEvent, b: RepEvent): Boolean =
+        minOf(a.tEnd, b.tEnd) - maxOf(a.tStart, b.tStart) > 0.5 * minOf(a.duration, b.duration)
+
+    private fun showTip(limb: Limb, event: RepEvent, tS: Double) {
+        val exercise = limb.exercise
+        // A rep ends while the limb is still coming back, so a completed return can look incomplete at that
+        // moment. Use the tip exactly when the rep isn't counted.
         val candidates = repCues(event, exercise.id, bundle.policy) - "incomplete_return" +
             if (event.completeReturn) emptyList() else listOf("incomplete_return")
         // Return, range and timing are all measured from the start.
-        val id = if (tracker.startKnown) arbiter.pick(tS, candidates) else null
-        if (id != null) {
-            tracker.cues.merge(id, 1, Int::plus)
-            cueShownAt = (tS * 1000).toLong()
-            val detail = cueDetail(id, event, exercise)
-            state = state.copy(
-                activeCue = RepCue(id, formatCue(id, bundle.cueText), detail, exercise.mainJoint),
-                cueSerial = state.cueSerial + 1,
-            )
+        if (!limb.tracker.startKnown || (active != null && active !== limb)) return
+        val id = arbiter.pick(tS, candidates) ?: return
+        limb.tracker.cues.merge(id, 1, Int::plus)
+        cueShownAt = (tS * 1000).toLong()
+        state = state.copy(
+            activeCue = RepCue(id, formatCue(id, bundle.cueText), cueDetail(id, event, exercise), exercise.mainJoint),
+            cueSerial = state.cueSerial + 1,
+        )
+    }
+
+    private val PlannedExercise.open: Boolean get() = done[planned.indexOf(this)] < sets && this !in skipped
+    private fun nextSet(p: PlannedExercise) = SetTarget(p, done[planned.indexOf(p)] + 1)
+
+    /** The same exercise again if it has sets left, otherwise the next one in the plan. */
+    private fun upcoming(): SetTarget? =
+        (state.target.planned.takeIf { it.open } ?: planned.firstOrNull { it.open })?.let(::nextSet)
+
+    private fun select(target: SetTarget) {
+        val chosen = exercises.filter(target.planned::accepts)
+        require(chosen.isNotEmpty()) { "Unknown exercise ${target.planned.exerciseName}" }
+        if (target.planned != state.target.planned) checkOff = false
+        limbs = chosen.map(::Limb)
+        active = limbs.singleOrNull() ?: limbs.firstOrNull { it.exercise.side == lastSide[it.exercise.name] }
+        ready = ReadyCheck(chosen)
+        check = MovementCheck(chosen, exercises)
+        state = state.copy(target = target, exercise = active?.exercise, repCount = 0, next = null, different = null)
+    }
+
+    /** The patient says they are doing the selected exercise. Believe them for as long as it is selected. */
+    @Synchronized
+    fun countAnyway() {
+        checkOff = true
+        check.reset()
+        state = state.copy(different = null)
+        settleHeld()
+    }
+
+    /** Leave the selected exercise for today and go on with the next one. */
+    @Synchronized
+    fun skipExercise() {
+        if (state.status == SessionStatus.DONE || state.next != null) return
+        pausedFrom = null
+        stopMeasuring()
+        saveSet()
+        skipped += state.target.planned
+        val next = upcoming()
+        if (next == null) {
+            state = state.copy(status = SessionStatus.DONE, secondsLeft = 0)
+        } else {
+            select(next)
+            getReady()
         }
-        countRep(tracker, event)
+    }
+
+    /** What the counter sees, in one line. Debug builds show it, so that a missed rep can be explained. */
+    @Synchronized
+    fun debugLine(): String {
+        val model = check.top?.let { (e, p) -> String.format(Locale.US, "%s %s %.2f", e.id, e.side, p) } ?: "-"
+        val signals = limbs.joinToString(" ") { limb ->
+            val t = limb.tracker
+            val needed = t.movementNeeded?.let { String.format(Locale.US, "/%.0f", it) }.orEmpty()
+            val value = t.signal?.let { String.format(Locale.US, "%.0f°", it) } ?: "unseen"
+            limb.exercise.side.first().uppercase() + " " + value + needed + (t.rejected?.let { " ($it)" } ?: "")
+        }
+        return "model $model${if (checkOff) " off" else if (check.doubting) " doubt" else ""} | $signals | $lastRep"
     }
 
     private fun cueDetail(id: String, event: RepEvent, exercise: Exercise): String {
@@ -331,20 +405,22 @@ class LiveSessionEngine(
 
     private fun publish(t: Long, pose: SmoothedPose, seen: Boolean) {
         if (state.activeCue != null && t - cueShownAt >= CUE_MS) clearCue()
-        val tracker = current
         val lost = state.status == SessionStatus.LOST_BODY
-        val measuring = tracker != null && seen && !lost && !state.tilted
-        // Built from the start, because it learns from the first rep how the limb bends.
-        val figure = if (measuring) guide?.build(pose, tracker!!) else null
-        if (tracker == null || tracker.exercise.id !in unlocked) {
+        val limb = active
+        // Built from the start, because they learn from the first rep how the limb bends.
+        val figures = limbs.associateWith {
+            if (seen && it.seenIn(pose) && !lost && !state.tilted) it.guide.build(pose, it.tracker) else null
+        }
+        if (limb == null || limb.exercise.name !in unlocked) {
             overlay = OverlayFrame(null)
             return
         }
-        val angle = if (measuring) tracker.displayAngle else null
+        val tracker = limb.tracker
+        val angle = if (limb.seenIn(pose) && !lost && !state.tilted) tracker.displayAngle else null
         state = state.copy(angle = angle, typicalRange = tracker.typicalRange, needsStart = tracker.needsStart)
         overlay = OverlayFrame(
             pose,
-            guide = figure,
+            guide = figures[limb].takeIf { state.different == null },
             problemJoint = state.activeCue?.joint,
             angle = angle,
             dimmed = lost,
@@ -365,47 +441,51 @@ class LiveSessionEngine(
     /** Leave tracking: the rep in progress and what the recognizer saw so far are dropped. */
     private fun stopMeasuring() {
         clearCue()
-        trackers.values.forEach(ExerciseTracker::breakOff)
-        history.clear()
+        limbs.forEach { it.tracker.breakOff() }
+        lead.clear()
+        bodyFound.clear()
         recWindow = RecRingBuffer()
-        decider.reset()
-        otherSteps = 0
+        check.reset()
+        held.clear()
         nextSampleMs = null
         ready.reset()
         unseenSince = null
         goodSince = null
-        state = state.copy(angle = null, typicalRange = null, needsStart = false, needsLight = false)
+        state = state.copy(angle = null, typicalRange = null, needsStart = false, needsLight = false, different = null)
         overlay = OverlayFrame(null)
     }
 
-    /** Other exercises that were started stay open, and go on when the patient returns to them. */
-    private fun completeSet(target: SetTarget) {
-        val tracker = current ?: return
+    private fun completeSet() {
         stopMeasuring()
-        val item = target.planned
-        finished += tracker.result(target)
-        trackers.remove(tracker.exercise.id)
-        current = null
-        guide = null
-        done[item.id] = target.set
-        // The same exercise again if it has sets left, otherwise the next one in the plan.
-        val next = (if (item.open) item else planned.firstOrNull { it.open })?.let(::nextSet)
+        saveSet()
+        val item = state.target.planned
+        done[planned.indexOf(item)] = state.target.set
+        val next = upcoming()
         remainingMs = if (next != null) item.restSec * 1000L else FINAL_HOLD_MS
         state = state.copy(status = SessionStatus.SET_COMPLETE, next = next, secondsLeft = seconds(remainingMs))
+    }
+
+    /** Keep the side that was counted, and the other one if it has reps too. */
+    private fun saveSet() {
+        for (limb in limbs) {
+            val t = limb.tracker
+            val keep = if (active == null || limb === active) t.events.isNotEmpty() else t.completeReps > 0
+            if (keep) finished += t.result(state.target)
+        }
+        limbs = emptyList()
+        active = null
     }
 
     /** End the rest now: go to the next set, or finish after the last planned one. */
     @Synchronized
     fun finishRest() {
         if (state.status != SessionStatus.SET_COMPLETE) return
-        if (state.next != null) {
-            // The recognizer decides again: the patient may do another exercise than the planned one.
-            state = state.copy(
-                repCount = 0, exercise = null, target = null, extra = null, otherSideText = null, next = null,
-            )
+        val next = state.next
+        if (next != null) {
+            select(next)
             getReady()
         } else {
-            finish()
+            state = state.copy(status = SessionStatus.DONE, secondsLeft = 0)
         }
     }
 
@@ -440,13 +520,7 @@ class LiveSessionEngine(
     fun end() {
         if (state.status == SessionStatus.DONE) return
         stopMeasuring()
-        finish()
-    }
-
-    /** Keep what is still open as well: extras, and sets that didn't reach their target. */
-    private fun finish() {
-        trackers.values.filter { it.events.isNotEmpty() }.forEach { finished += it.result(targetOf(it.exercise)) }
-        trackers.clear()
+        saveSet() // adds nothing if the set was already saved
         state = state.copy(status = SessionStatus.DONE, secondsLeft = 0)
     }
 
@@ -468,13 +542,13 @@ class LiveSessionEngine(
     }
 
     @Synchronized
-    fun result() = SessionResult(completed = planned.none { it.open }, sets = finished.toList())
+    fun result() = SessionResult(completed = planned.withIndex().none { (i, p) -> p.reps != null && done[i] < p.sets }, sets = finished.toList())
 
     private fun updateLightHint(frame: PoseFrame) {
         if (frame.landmarks.isEmpty()) {
             visibilityEma = null
         } else {
-            val limb = current?.exercise?.chain ?: TRUNK
+            val limb = active?.exercise?.chain ?: TRUNK
             val mean = limb.map { frame.landmarks[it.index].visibility }.average()
             visibilityEma = visibilityEma?.let { it + 0.1 * (mean - it) } ?: mean
         }
@@ -494,7 +568,6 @@ class LiveSessionEngine(
 
         /** How long a cue stays up. */
         const val CUE_MS = 4000L
-        private const val HISTORY_S = 20.0
 
         /** Kept from before the patient was ready, to see whether they were at rest. */
         const val LEAD_S = 1.2
@@ -503,7 +576,6 @@ class LiveSessionEngine(
         const val SEEN_STEPS = 30
         const val SEEN_SHARE = 0.8
         private const val STEP_MS = 1000.0 / Contract.TIME_BASE_HZ
-        private const val SWITCH_STEPS = 45 // 3 s
         private const val STALL_MS = 1000L
         private const val LOSE_MS = 500L
         private const val REGAIN_MS = 300L

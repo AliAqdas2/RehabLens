@@ -1,13 +1,13 @@
 # 05: Execution, testing and commits
 
-**Status:** planning, not started · **Covers:** all steps in [01](01_AUDIT_AND_DESIGN_SYSTEM.md)–[04](04_LOCAL_DATA.md)
+**Status:** steps B to 6 built, phone test open · **Covers:** all steps in [01](01_AUDIT_AND_DESIGN_SYSTEM.md)–[04](04_LOCAL_DATA.md)
 
 ## 1. Order
 
 **How the files work together:** plans 01–04 say *what* to build. Each step also gets its own file in [`steps/`](steps/) that says *how*: exact files, ordered tasks, tests and the commit. Work from the step file.
 
-- Written now: [B baseline](steps/STEP_B_BASELINE.md), [1 design system](steps/STEP_01_DESIGN_SYSTEM.md), [2 local data](steps/STEP_02_LOCAL_DATA.md), [3 navigation and Today](steps/STEP_03_NAVIGATION_AND_TODAY.md), [4 exercises](steps/STEP_04_EXERCISES.md), [5 live sequence](steps/STEP_05_LIVE_SEQUENCE.md).
-- Steps 6–12 get their file just before they start, because they depend on code and phone results that don't exist yet. Writing and reviewing that file is the first task of the step.
+- Written now: [B baseline](steps/STEP_B_BASELINE.md), [1 design system](steps/STEP_01_DESIGN_SYSTEM.md), [2 local data](steps/STEP_02_LOCAL_DATA.md), [3 navigation and Today](steps/STEP_03_NAVIGATION_AND_TODAY.md), [4 exercises](steps/STEP_04_EXERCISES.md), [5 live sequence](steps/STEP_05_LIVE_SEQUENCE.md), [6 selected exercise](steps/STEP_06_SELECTED_EXERCISE.md).
+- Steps 7–12 get their file just before they start, because they depend on code and phone results that don't exist yet. Writing and reviewing that file is the first task of the step.
 
 One step at a time. A step starts only when the one before it is tested, committed and pushed.
 
@@ -22,7 +22,7 @@ One step at a time. A step starts only when the one before it is tested, committ
 | **3** | Navigation and Today | 02 §1–2 | 1, 2 | Raza |
 | **4** | Exercises list and detail | 02 §3 | 3 | Shahmeer |
 | **5** | Live: sequence, overlay after the first rep, targets per exercise | 03 §2 | 4 | Raza |
-| **6** | Live: recognition gate, unsupported movements | 03 §3 | 5 | Shahmeer |
+| **6** | Live: count only the selected exercise | 03 §3 | 5 | Shahmeer |
 | **7** | Live: screen and camera area | 03 §4 | 6 | Raza |
 | **8** | Save sessions, Summary | 02 §4, 04 §5 | 7 | Shahmeer |
 | **9** | Progress and history | 02 §5 | 8 | Raza |
@@ -60,13 +60,13 @@ Run `recordRoborazziDebug` only for an intended visual change, and look at every
 | Layer | What it proves |
 |---|---|
 | Golden parity (`:core`) | features, counters and cues equal the Python reference |
-| Engine tests with the 16 replay clips | phases, counting, gates, targets, pause, loss of body |
+| Engine tests with the 16 replay clips | phases, counting, selection, targets, pause, loss of body |
 | `core/…/program` tests | dates, weeks, completion, progress values |
 | Room tests | storage, rollback, import, migration |
 | Snapshots | every screen state at 390×844 and 360×640 (1.3× font); live also at 412×915 |
 | Golden models on a device | TFLite on the phone equals the bundle |
 
-The replay clips are **synthetic** and use scripted recognition. They test logic only. They can't show that recognition or counting works on people.
+The replay clips are **synthetic** and use a scripted model. They test logic only. They can't show that recognition or counting works on people.
 
 ## 4. Testing on a real phone
 
@@ -87,8 +87,9 @@ People perform the exercises while a second person counts aloud. The human count
 
 | Measure | Target |
 |---|---|
-| Correct exercise and side named | ≥ 14 of 16 per person |
-| Time from first movement to the name | median ≤ 6 s |
+| Selected exercise wrongly called different | ≤ 2 of 16 per person |
+| Correct side shown | ≥ 14 of 16 per person |
+| A different exercise on purpose: put on hold | report time and reps counted before it |
 | Reps within ±1 of 10 | ≥ 90% of trials |
 | Reps exactly 10 | report; no target yet |
 | Overlay appears before the first completed rep | never |
@@ -98,7 +99,7 @@ People perform the exercises while a second person counts aloud. The human count
 | Measure | Target |
 |---|---|
 | Trials with any counted rep | ≤ 1 of 16 |
-| Trials where an exercise name appears | report, aim ≤ 2 of 16 |
+| Trials where "This looks like …" appears | report |
 
 These targets are ours and provisional. They are **not** clinical validation, and the counters keep their "Experimental" label. If a target is missed, report it. Don't change the target afterwards.
 
@@ -108,7 +109,6 @@ These targets are ours and provisional. They are **not** clinical validation, an
 |---|---|
 | Pose rate | ≥ 15 per second throughout, aim 24+ |
 | Camera to skeleton delay | median ≤ 100 ms, p95 ≤ 150 ms |
-| Catch-up after naming an exercise (up to 20 s of samples at once) | no visible freeze |
 | Heat, battery, memory | report |
 
 **E. Data** (steps 2, 8, 11): kill the app mid-session, restart the phone, install an update over the old version, change the time zone.
@@ -124,7 +124,7 @@ These targets are ours and provisional. They are **not** clinical validation, an
 ## 5. Regression list
 
 - [ ] Golden parity and golden model tests pass.
-- [ ] All 16 clips are named and counted correctly.
+- [ ] All 16 clips are counted correctly when selected.
 - [ ] Pause, resume, rest, end early, and background auto-pause work.
 - [ ] No tip, range or guide when the start position is unknown or the person isn't clearly visible.
 - [ ] No degrees for IDs 10, 11, 12, 14, 15 and 16.
@@ -173,8 +173,8 @@ Before this work each has one commit, both from the push test on 2026-12-16.
 | 2 | Shahmeer | `955c2b2` | 2026-12-16 | unit tests, snapshots, both APKs, emulator | 4 : 4 |
 | 3 | Raza | `14c81ec` | 2026-12-16 | unit tests, snapshots, both APKs, emulator with golden models; phone still open | 5 : 4 |
 | 4 | Shahmeer | `face982` | 2026-12-16 | unit tests, snapshots, both APKs, emulator | 5 : 5 |
-| 5 | Raza | filled in with step 6 | 2026-12-16 | unit tests, snapshots; app on a device still open | 6 : 5 |
-| 6 | Shahmeer | | | | |
+| 5 | Raza | `d620892` | 2026-12-16 | unit tests, snapshots; app on a device still open | 6 : 5 |
+| 6 | Shahmeer | filled in with step 7 | 2026-12-16 | unit tests, snapshots, both APKs; phone test by the user open | 6 : 6 |
 | 7 | Raza | | | | |
 | 8 | Shahmeer | | | | |
 | 9 | Raza | | | | |
@@ -186,9 +186,9 @@ Before this work each has one commit, both from the push test on 2026-12-16.
 
 | Risk | Plan |
 |---|---|
-| Unsupported movements are still recognized, because the model has no "other" class | Gates in step 6, measured in §4C. Retraining is a separate decision |
+| Unsupported movements can still count, because the model has no "other" class | The check in step 6 only stops clearly different exercises. Measured in §4C. Retraining is a separate decision |
 | Counting on real people is worse than on clips | Measured in §4B from step 5 on, not only at the end |
-| "Knee bend no support" and "with support" look alike | Log mix-ups in §4B. Don't let the plan override the model without a team decision |
+| "Knee bend no support" and "with support" look alike | Since step 6 the selection decides, and the two count the same way |
 | Skeleton trails fast movements | Measure in step 7, then the options in plan 03 §4 |
 | A patient lying down doesn't fit a portrait picture | New camera area in step 7, checked on the phone |
 | Room and KSP versions don't match Kotlin 2.0.21 | Build check first thing in step 2 |

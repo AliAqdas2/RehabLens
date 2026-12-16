@@ -84,6 +84,9 @@ class NavigationTest {
         compose.onNodeWithText("Circular pendulum").performClick()
         waitFor("How to do it")
         compose.onNodeWithText("How to do it").assertIsDisplayed()
+        val app = shadowOf(compose.activity.application as Application)
+        compose.onNodeWithText("Start this exercise").performClick()
+        assertEquals("Circular pendulum", app.nextStartedActivity.getStringExtra(LiveSessionActivity.EXTRA_EXERCISE))
         compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         waitFor("Circular pendulum")
         assertEquals(scrolledTo, topOf("Circular pendulum")) // where the patient left it

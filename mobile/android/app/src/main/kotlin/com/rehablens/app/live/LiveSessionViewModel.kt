@@ -1,6 +1,7 @@
 package com.rehablens.app.live
 
 import android.app.Application
+import android.content.pm.ApplicationInfo
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.os.SystemClock
@@ -44,6 +45,10 @@ class LiveSessionViewModel(
     val result: StateFlow<SessionResult?> = _result
     val error: StateFlow<String?> = _error
 
+    /** Why reps count or don't, in numbers. Null except in debug builds. */
+    val debugLine = MutableStateFlow<String?>(null)
+    private val debug = app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+
     @Volatile
     private var source: PoseSource? = null
     private val voiceGate = VoiceGate()
@@ -74,6 +79,7 @@ class LiveSessionViewModel(
                 if (before == SessionStatus.GET_READY && now.following) readyTone()
                 before = now
                 speakCue()
+                if (debug) debugLine.value = engine.debugLine()
                 delay(TICK_MS)
             }
             tts?.stop()
@@ -110,6 +116,8 @@ class LiveSessionViewModel(
     fun pause() = act { pause() }
     fun resume() = act { resume() }
     fun finishRest() = act { finishRest() }
+    fun countAnyway() = act { countAnyway() }
+    fun skipExercise() = act { skipExercise() }
     fun end() = act { end() }
 
     private fun act(block: LiveSessionEngine.() -> Unit) {

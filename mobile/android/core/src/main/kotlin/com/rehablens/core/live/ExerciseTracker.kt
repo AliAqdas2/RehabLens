@@ -2,8 +2,6 @@ package com.rehablens.core.live
 
 import com.rehablens.core.Contract
 import com.rehablens.core.counter.CircleCounter
-import com.rehablens.core.counter.CounterParams
-import com.rehablens.core.counter.RepCounter
 import com.rehablens.core.counter.RepEvent
 import com.rehablens.core.display.toDisplay
 import com.rehablens.core.features.AngRingBuffer
@@ -25,7 +23,10 @@ internal class Sample(
     val counts: Boolean = true,
 )
 
-/** Measures and counts one exercise within one set, with the bundle's method and parameters. */
+/** A movement that looks like a rep. [rangeDeg] is null if it can't be given. */
+internal class Rep(val event: RepEvent, val rangeDeg: Double?)
+
+/** Measures and counts one selected exercise, on one side, within one set. */
 internal class ExerciseTracker(
     val exercise: Exercise,
     private val models: SessionModels,
@@ -33,9 +34,7 @@ internal class ExerciseTracker(
 ) {
     private val method = exercise.counter.method
     private val angles = AngRingBuffer().also { it.clear(exercise.route) }
-    private val repCounter = exercise.counter.params?.let {
-        RepCounter(CounterParams(it.aMin, it.h, it.rRet, it.minRepS, it.refractoryS, it.maxGapS, it.emaAlpha))
-    }
+    private val repCounter = exercise.counter.params?.let(::SelectedRepCounter)
     private val circleCounter =
         exercise.counter.circle?.let { CircleCounter(it.minRadius, it.minRepS, it.maxGapS) }
     private val arm = Contract.CHAIN_IDX.getValue("upper" to exercise.side)
@@ -51,7 +50,7 @@ internal class ExerciseTracker(
 
     /**
      * Where the patient rests, and which way they move from there. The counter's own start value isn't
-     * used for this, because it drifts by a few degrees with every rep.
+     * used for this, because it follows how far the limb came back after every rep.
      */
     private var rest: Double? = null
     private var direction = 0
@@ -63,8 +62,10 @@ internal class ExerciseTracker(
 
     /** Out and all the way back. Only these count for the patient. */
     val completeReps: Int get() = events.count { it.completeReturn }
-    var lastT = Double.NEGATIVE_INFINITY
-        private set
+
+    /** Movement in degrees that begins a rep. Null for the circle. */
+    val movementNeeded: Double? get() = repCounter?.aMin
+    val rejected: String? get() = repCounter?.rejected
 
     /** Current counter signal: package angle, or unwrapped azimuth. Null when not measurable. */
     var signal: Double? = null
@@ -104,9 +105,8 @@ internal class ExerciseTracker(
             return if (method == "angle") end.coerceIn(0.0, 180.0) else end
         }
 
-    /** Feed the next step. Returns the rep it completes, if any. Not [measurable] means: skip this step. */
-    fun feed(s: Sample, measurable: Boolean = true): RepEvent? {
-        lastT = s.tS
+    /** Feed the next step. Returns the rep it ends, if any; [add] it if it counts. Not [measurable]: skip this step. */
+    fun feed(s: Sample, measurable: Boolean = true): Rep? {
         val ok = measurable && s.detected && s.upright
         val event = if (method == "angle") {
             angles.push(routeFeatures(s.world, s.vis, s.detected, exercise.route))
@@ -114,7 +114,7 @@ internal class ExerciseTracker(
             val q = if (valid) models.angle(angles.asFlat()) else null
             signal = q?.get(1)
             if (s.counts) {
-                repCounter!!.update(s.tS, q?.get(1) ?: Double.NaN, q != null, q?.let { it[0] to it[2] })
+                repCounter!!.update(s.tS, signal, q?.let { it[0] to it[2] })
             } else {
                 null
             }
@@ -130,27 +130,28 @@ internal class ExerciseTracker(
                 if (known) unwrap(azimuth)
                 val valid = known && radius >= MIN_HORIZONTAL
                 signal = if (valid) unwrapped else null
-                if (s.counts) repCounter!!.update(s.tS, unwrapped, valid) else null
+                if (s.counts) repCounter!!.update(s.tS, signal) else null
             }
         }
         checkStart()
-        if (event != null) {
-            events += event
-            ranges += event.excursion.takeIf { exercise.angleShown && startKnown }
-        }
-        return event
+        return event?.let { Rep(it, it.excursion.takeIf { exercise.angleShown && startKnown }) }
+    }
+
+    fun add(rep: Rep) {
+        events += rep.event
+        ranges += rep.rangeDeg
     }
 
     /** Follow the signal from just before the counter takes its start value to just after. */
     private fun checkStart() {
         val params = exercise.counter.params ?: return
-        val started = repCounter!!.baseline != null
+        val started = repCounter!!.started
         if (wasStarted && !started) forgetStart() // the counter began anew after a gap
         wasStarted = started
         val raw = signal ?: return
         val value = smoothed.let { if (it == null) raw else it + params.emaAlpha * (raw - it) }
         smoothed = value
-        learnRest(value, started, params.aMin)
+        learnRest(value, started, repCounter.aMin)
         if (startKnown && started) return
         val from = stillFrom
         if (from != null && abs(value - from) <= STILL_DEG) {
@@ -194,7 +195,6 @@ internal class ExerciseTracker(
     /** Pause or leave: drop the rep in progress but keep the finished ones. */
     fun breakOff() {
         repCounter?.reset()
-        repCounter?.direction = 0 // learned again from the next start, in case this one was wrong
         forgetStart()
         circleCounter?.reset()
         angles.clear(exercise.route)
@@ -202,8 +202,8 @@ internal class ExerciseTracker(
         signal = null
     }
 
-    fun result(target: SetTarget?) = SetResult(
-        setIndex = target?.let { it.set - 1 } ?: 0,
+    fun result(target: SetTarget) = SetResult(
+        setIndex = target.set - 1,
         exerciseId = exercise.id,
         exerciseName = exercise.name,
         side = exercise.side,
@@ -211,8 +211,8 @@ internal class ExerciseTracker(
         reps = events.zip(ranges).filter { (event, _) -> event.completeReturn }
             .map { (event, range) -> RepResult(event.duration, range) },
         cues = cues.toMap(),
-        planItemId = target?.planned?.id,
-        targetReps = target?.reps,
+        planItemId = target.planned.id,
+        targetReps = target.reps,
         incompleteReps = events.size - completeReps,
     )
 

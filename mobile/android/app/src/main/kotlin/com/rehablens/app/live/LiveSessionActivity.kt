@@ -104,6 +104,7 @@ class LiveSessionActivity : ComponentActivity() {
         )
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val recordingName = intent.getStringExtra(EXTRA_RECORDING)
+        val selected = intent.getStringExtra(EXTRA_EXERCISE)
         if (recordingName == null && !cameraGranted()) askCamera.launch(Manifest.permission.CAMERA)
 
         setContent {
@@ -113,12 +114,13 @@ class LiveSessionActivity : ComponentActivity() {
                         runCatching {
                             val container = (application as RehabLensApp).container
                             val bundle = container.bundle()
+                            val recording = recordingName?.let { name ->
+                                parseRecording(assets.open(name).bufferedReader().use { it.readText() })
+                            }
                             Loaded(
                                 bundle,
-                                container.todaysPlan(bundle),
-                                recordingName?.let { name ->
-                                    parseRecording(assets.open(name).bufferedReader().use { it.readText() })
-                                },
+                                container.todaysPlan(bundle, selected ?: recording?.let { bundle.catalog.getValue(it.exerciseId).name }),
+                                recording,
                             )
                         }
                     }
@@ -132,6 +134,10 @@ class LiveSessionActivity : ComponentActivity() {
                         stringResource(R.string.close), ::finish,
                     )
                     session == null -> Box(Modifier.fillMaxSize().background(LiveColors.bg))
+                    !session.plan.hasWork -> MessagePane(
+                        stringResource(R.string.today_title_none), stringResource(R.string.today_none_text),
+                        stringResource(R.string.close), ::finish,
+                    )
                     session.recording != null || hasCamera ->
                         Session(session.bundle, session.plan, session.recording, settings, onClose = ::finish)
                     askedForCamera -> MessagePane(
@@ -156,16 +162,19 @@ class LiveSessionActivity : ComponentActivity() {
     private fun cameraGranted() =
         ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
 
-    /** Today's planned exercises, with the sets that earlier sessions already did. */
-    private suspend fun AppContainer.todaysPlan(bundle: MvpBundle): SessionPlan {
+    /** What is left of today's plan, or only the [selected] exercise. */
+    private suspend fun AppContainer.todaysPlan(bundle: MvpBundle, selected: String?): SessionPlan {
         refreshStarterPlan()
         val today = LocalDate.now()
-        return sessionPlan(today, program.plan.first(), sessions.sessions(today, today).first(), bundle.catalog)
+        return sessionPlan(today, program.plan.first(), sessions.sessions(today, today).first(), bundle.catalog, selected)
     }
 
     private class Loaded(val bundle: MvpBundle, val plan: SessionPlan, val recording: PoseRecording?)
 
     companion object {
+        /** Name of the only exercise to do. Without it, the session goes through today's plan. */
+        const val EXTRA_EXERCISE = "exercise"
+
         /** Asset name of a synthetic recording. Only debug builds contain any. */
         const val EXTRA_RECORDING = "recording"
     }
@@ -194,6 +203,7 @@ private fun Session(
     )
     val state by vm.state.collectAsStateWithLifecycle()
     val overlay = vm.overlay.collectAsStateWithLifecycle()
+    val debugLine by vm.debugLine.collectAsStateWithLifecycle()
     val result by vm.result.collectAsStateWithLifecycle()
     val error by vm.error.collectAsStateWithLifecycle()
 
@@ -266,7 +276,10 @@ private fun Session(
             onResume = vm::resume,
             onFinishRest = vm::finishRest,
             onSettings = { showSettings = true },
+            onCountAnyway = vm::countAnyway,
+            onSkip = vm::skipExercise,
         ),
+        debugLine = debugLine,
         camera = if (recording != null) null else { m -> AndroidView(factory = { previewView }, modifier = m) },
     )
 
@@ -361,13 +374,9 @@ internal fun SummaryPane(result: SessionResult, cueText: Map<String, String>, er
             }
             for (set in result.sets) {
                 val side = stringResource(if (set.side == "left") R.string.session_left else R.string.session_right)
-                val place = if (set.targetReps != null) {
-                    stringResource(R.string.session_summary_set, set.setIndex + 1)
-                } else {
-                    stringResource(R.string.session_summary_extra)
-                }
+                val place = set.targetReps?.let { stringResource(R.string.session_summary_set, set.setIndex + 1) }
                 Text(
-                    "$place · ${set.exerciseName}, $side",
+                    listOfNotNull(place, "${set.exerciseName}, $side").joinToString(" · "),
                     style = LiveType.cue, modifier = Modifier.padding(top = 24.dp),
                 )
                 val lines = listOfNotNull(

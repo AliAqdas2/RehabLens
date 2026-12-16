@@ -9,7 +9,7 @@ App launch ─► Today (default tab)
                ├─ Start session ─────────► Live session ─► Summary ─► Today
                ├─ planned exercise ──────► Exercise detail
                └─ tabs: Today · Exercises · Progress · Care team
-Exercises ─► Exercise detail
+Exercises ─► Exercise detail ─► Start this exercise ─► Live session
 Progress  ─► Session detail
 Care team ─► Edit details · Settings · About RehabLens
 ```
@@ -46,7 +46,7 @@ Follows the reference's Today artboard, top to bottom:
 | One row per planned exercise: name and side, "3 sets × 12 reps", posture on the right | plan items due today (starter plan), names from the catalog | empty state below |
 | Row progress: "1 of 3 sets", then a check and "Done" | today's saved sets | not started: no progress text |
 | "About 14 minutes. Prop your phone 2 m away so your whole body is in frame." | time estimated from reps × typical rep duration in the policy (3 s per pendulum circle, where the policy has none) plus rest | – |
-| **Start session**, fixed above the tabs so a long plan never hides it | opens the live session directly | always available, see below |
+| **Start session**, fixed above the tabs so a long plan never hides it | opens the live session directly, with the plan in order | changes with the state, see below |
 | "This week · 1 of 5 sessions" and seven day dots | schedule and saved sessions | hidden without a plan |
 | "Starter plan. Not prescribed by a physiotherapist.", under the title so it is always seen | shown while the starter plan is in use | – |
 | "Next: Friday, 3 exercises", on rest days and when done | schedule | hidden if none |
@@ -56,11 +56,11 @@ Follows the reference's Today artboard, top to bottom:
 
 | State | Title | Button |
 |---|---|---|
-| Plan file empty or unreadable | "No plan for today" | Start session. Exercises are counted without a target |
+| Plan file empty or unreadable | "No plan for today" | "Choose an exercise", opens the Exercises tab. Exercises are counted without a target |
 | Planned, not started | "Today's session" | Start session |
 | Partly done | "Today's session", rows show progress | Continue session |
-| All done | "Done for today" with reps done today | "Start again" as secondary |
-| Rest day | "Rest day", with the next planned day | "Start anyway" as secondary |
+| All done | "Done for today" with reps done today | "Start again" as secondary, repeats the whole plan |
+| Rest day | "Rest day", with the next planned day | "Choose an exercise" as secondary |
 
 Start opens `LiveSessionActivity` at once: no form in between. The remaining planned sets go with it (plan 03 §4). Camera permission and the one-time notice are asked there, over the live screen.
 
@@ -85,12 +85,12 @@ Start opens `LiveSessionActivity` at once: no form in between. The remaining pla
 
 **Starter plan (step 3).** Patients can't enter a plan yet (D1) and there is no backend, so Today reads `app/src/main/assets/starter_plan.json`.
 - First content: all 8 exercises, 1 set × 4 reps, 30 s rest, every day. 4 reps is our dataset's recording protocol, **not a clinical dose**. The team can change the file; changing it needs an app build.
-- Items name the exercise, not a side. Either side the model recognizes counts towards the item.
+- Items name the exercise, not a side. Either side that does the reps counts towards the item.
 - On load, every name is checked against the catalog. An unknown exercise is an error in tests, never shown.
 - Today shows the "Starter plan" line for as long as it is in use.
 - It is copied into the `plan_item` table, so a plan editor or a physiotherapist's plan can replace it later without changing Today or the live session.
 
-**Exercises (step 4), read-only**
+**Exercises (step 4), read-only.** Step 6 added "Start this exercise", which counts only that exercise: its open sets today, or without a target.
 - *List:* the 8 exercises from `exercisesFrom(bundle)`, grouped by posture, as plain rows. No search and no other exercise.
 - *Detail:*
   - name, posture, and what the app measures: "Counts reps and measures your knee angle" or "Counts reps only";

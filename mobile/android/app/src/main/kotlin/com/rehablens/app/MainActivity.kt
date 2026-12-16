@@ -57,14 +57,18 @@ class MainActivity : ComponentActivity() {
         val container = (application as RehabLensApp).container
         setContent {
             RehabTheme {
-                Screens(container, onStart = { startActivity(Intent(this, LiveSessionActivity::class.java)) })
+                Screens(container, onStart = { exercise ->
+                    startActivity(
+                        Intent(this, LiveSessionActivity::class.java).putExtra(LiveSessionActivity.EXTRA_EXERCISE, exercise),
+                    )
+                })
             }
         }
     }
 }
 
 @Composable
-private fun Screens(container: AppContainer, onStart: () -> Unit) {
+private fun Screens(container: AppContainer, onStart: (exercise: String?) -> Unit) {
     val nav = rememberNavController()
     val openExercise = { name: String -> nav.navigate("$EXERCISE/${Uri.encode(name)}") { launchSingleTop = true } }
     val openTab = { tab: Tab ->
@@ -94,7 +98,7 @@ private fun Screens(container: AppContainer, onStart: () -> Unit) {
             )
             val state by vm.state.collectAsStateWithLifecycle()
             LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.onResume() }
-            TodayScreen(state, onStart, openExercise)
+            TodayScreen(state, { onStart(null) }, openExercise, onChoose = { openTab(Tab.EXERCISES) })
         }
         tab(Tab.EXERCISES) {
             val state by exercises(container).state.collectAsStateWithLifecycle()
@@ -104,8 +108,9 @@ private fun Screens(container: AppContainer, onStart: () -> Unit) {
         tab(Tab.CARE_TEAM) { NotReady(Tab.CARE_TEAM, R.string.care_team_soon) } // step 10
         composable("$EXERCISE/{name}") { entry ->
             val state by exercises(container).state.collectAsStateWithLifecycle()
+            val name = entry.arguments?.getString("name").orEmpty()
             ExerciseScreen(
-                state, entry.arguments?.getString("name").orEmpty(), onBack = { nav.popBackStack() },
+                state, name, onBack = { nav.popBackStack() }, onStart = { onStart(name) },
                 modifier = Modifier.navigationBarsPadding(),
             )
         }

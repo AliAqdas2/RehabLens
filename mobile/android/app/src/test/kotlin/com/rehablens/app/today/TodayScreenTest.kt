@@ -52,6 +52,7 @@ class TodayScreenTest(private val size: String, private val fontScale: Float) {
         PlanItem("c", "Shoulder flexion", null, 1, 1, 0, weekdays),
     )
     private var starts = 0
+    private var chosen = 0
     private val opened = mutableListOf<String>()
 
     private fun sets(item: PlanItem, exerciseId: String, n: Int) = List(n) { i ->
@@ -75,7 +76,7 @@ class TodayScreenTest(private val size: String, private val fontScale: Float) {
         compose.setContent {
             RehabTheme {
                 Column(Modifier.fillMaxSize().background(RehabTheme.colors.background).padding(top = 24.dp)) {
-                    TodayScreen(state, { starts++ }, { opened += it }, Modifier.weight(1f))
+                    TodayScreen(state, { starts++ }, { opened += it }, { chosen++ }, Modifier.weight(1f))
                     BottomTabs(Tab.TODAY, {})
                 }
             }
@@ -86,7 +87,8 @@ class TodayScreenTest(private val size: String, private val fontScale: Float) {
         compose.onRoot().captureRoboImage("src/test/snapshots/today_${name}_$size.png")
         compose.onNodeWithText(title).assertIsDisplayed()
         compose.onNodeWithText(button).assertIsDisplayed().performClick() // without scrolling
-        assertEquals(1, starts)
+        // Without anything planned, the patient picks an exercise first.
+        assertEquals(if (button == "Choose an exercise") 0 to 1 else 1 to 0, starts to chosen)
     }
 
     /** What a new user sees. */
@@ -131,14 +133,14 @@ class TodayScreenTest(private val size: String, private val fontScale: Float) {
     @Test
     fun restDay() {
         show(plan, date = wednesday.plusDays(1))
-        check("rest_day", "Rest day", "Start anyway")
+        check("rest_day", "Rest day", "Choose an exercise")
         compose.onNodeWithText("Next: Friday, 3 exercises").assertExists()
     }
 
     @Test
     fun noPlan() {
         show(emptyList())
-        check("no_plan", "No plan for today", "Start session")
+        check("no_plan", "No plan for today", "Choose an exercise")
     }
 
     @Test

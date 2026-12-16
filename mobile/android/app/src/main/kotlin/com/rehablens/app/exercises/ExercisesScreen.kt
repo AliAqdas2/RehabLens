@@ -16,6 +16,7 @@ import com.rehablens.app.design.BackButton
 import com.rehablens.app.design.Divider
 import com.rehablens.app.design.FilesError
 import com.rehablens.app.design.ListRow
+import com.rehablens.app.design.PrimaryButton
 import com.rehablens.app.design.RehabTheme
 import com.rehablens.app.design.ScreenTitle
 import com.rehablens.app.design.Section
@@ -54,23 +55,36 @@ fun ExercisesScreen(state: ExercisesState, onOpen: (name: String) -> Unit, modif
 }
 
 @Composable
-fun ExerciseScreen(state: ExercisesState, name: String, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun ExerciseScreen(
+    state: ExercisesState,
+    name: String,
+    onBack: () -> Unit,
+    onStart: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Column(modifier.fillMaxSize()) {
         BackButton(onBack, Modifier.padding(start = 12.dp, top = 4.dp))
         when (state) {
             ExercisesState.Loading -> {}
             ExercisesState.Failed -> FilesError()
             is ExercisesState.Ready -> state.exercises.find { it.name == name }?.let { exercise ->
-                Details(exercise, state.plan.filter { it.exerciseName == name }, state.last[name])
+                Details(
+                    exercise, state.plan.filter { it.exerciseName == name }, state.last[name], Modifier.weight(1f),
+                )
+                Divider()
+                PrimaryButton(
+                    stringResource(R.string.exercise_start), onStart,
+                    Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                )
             }
         }
     }
 }
 
 @Composable
-private fun Details(exercise: ExerciseInfo, plan: List<PlanItem>, last: LastResult?) {
+private fun Details(exercise: ExerciseInfo, plan: List<PlanItem>, last: LastResult?, modifier: Modifier) {
     val type = RehabTheme.type
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
+    Column(modifier.verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
         ScreenTitle(exercise.name)
         Text(postureName(exercise.posture), style = type.secondary)
 

@@ -28,22 +28,33 @@ fun PlanItem.setsDone(sets: List<SetRecord>, catalog: Map<String, CatalogEntry>)
     mine && set.reps.size >= (set.targetReps ?: reps)
 }
 
-/** What a session started on [date] works through: that day's exercises with the sets already done. */
+/**
+ * What a session started on [date] works through: that day's exercises with the sets already done, or all of
+ * them again once everything is done. With [selected], only that exercise: its open sets of that day, or
+ * without a target if there are none.
+ */
 fun sessionPlan(
     date: LocalDate,
     plan: List<PlanItem>,
     sessions: List<SessionRecord>,
     catalog: Map<String, CatalogEntry>,
+    selected: String? = null,
 ): SessionPlan {
     val sets = sessions.filter { it.date == date }.flatMap { it.sets }
-    return SessionPlan(
-        plan.dueOn(date).map { item ->
-            PlannedExercise(
-                item.id, item.exerciseName, item.side, item.sets, item.reps, item.restSec,
-                setsDone = item.setsDone(sets, catalog),
-            )
-        },
-    )
+    val today = plan.dueOn(date).map { item ->
+        PlannedExercise(
+            item.id, item.exerciseName, item.side, item.sets, item.reps, item.restSec,
+            setsDone = item.setsDone(sets, catalog),
+        )
+    }
+    if (selected == null) {
+        val all = SessionPlan(today)
+        return if (all.hasWork) all else SessionPlan(today.map { it.copy(setsDone = 0) })
+    }
+    require(catalog.values.any { it.name == selected }) { "Unknown exercise $selected" }
+    val open = SessionPlan(today.filter { it.exerciseName == selected })
+    return if (open.hasWork) open
+    else SessionPlan(listOf(PlannedExercise(null, selected, side = null, sets = 1, reps = null, restSec = 0)))
 }
 
 fun mondayOf(date: LocalDate): LocalDate = date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
