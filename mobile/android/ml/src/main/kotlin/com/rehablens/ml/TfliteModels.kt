@@ -2,13 +2,14 @@ package com.rehablens.ml
 
 import android.content.Context
 import com.rehablens.core.Contract
+import com.rehablens.core.live.SessionModels
 import com.rehablens.core.session.ModelOutputs
 import com.rehablens.core.session.ModelRunner
 import org.tensorflow.lite.Interpreter
 import java.nio.MappedByteBuffer
 import java.nio.channels.FileChannel
 
-class OnDeviceModels(context: Context) : ModelRunner, AutoCloseable {
+class OnDeviceModels(context: Context) : ModelRunner, SessionModels {
     private val rec: Interpreter = Interpreter(loadAsset(context, "final_mp_v1/recognizer.tflite"))
     private val ang: Interpreter = Interpreter(loadAsset(context, "final_mp_v1/angle.tflite"))
     private val recIn = Array(1) { Array(Contract.REC_WINDOW) { FloatArray(Contract.F_REC) } }
@@ -24,20 +25,26 @@ class OnDeviceModels(context: Context) : ModelRunner, AutoCloseable {
     }
 
     override fun run(recWindow: FloatArray, angWindow: FloatArray, routeActive: Boolean): ModelOutputs {
-        copy(recWindow, recIn[0], Contract.REC_WINDOW, Contract.F_REC)
-        rec.runForMultipleInputsOutputs(arrayOf(recIn), recOutMap)
-        var quantiles: DoubleArray? = null
-        if (routeActive) {
-            copy(angWindow, angIn[0], Contract.ANG_WINDOW, Contract.F_ANG)
-            ang.run(angIn, qOut)
-            quantiles = DoubleArray(3) { qOut[0][it].toDouble() }
-        }
+        val classProbs = recognize(recWindow)
+        val quantiles = if (routeActive) angle(angWindow) else null
         return ModelOutputs(
-            classProbs = DoubleArray(16) { classOut[0][it].toDouble() },
+            classProbs = classProbs,
             sideProbs = DoubleArray(2) { sideOut[0][it].toDouble() },
             postureProbs = DoubleArray(3) { postureOut[0][it].toDouble() },
             quantiles = quantiles,
         )
+    }
+
+    override fun recognize(recWindow: FloatArray): DoubleArray {
+        copy(recWindow, recIn[0], Contract.REC_WINDOW, Contract.F_REC)
+        rec.runForMultipleInputsOutputs(arrayOf(recIn), recOutMap)
+        return DoubleArray(16) { classOut[0][it].toDouble() }
+    }
+
+    override fun angle(angWindow: FloatArray): DoubleArray {
+        copy(angWindow, angIn[0], Contract.ANG_WINDOW, Contract.F_ANG)
+        ang.run(angIn, qOut)
+        return DoubleArray(3) { qOut[0][it].toDouble() }
     }
 
     override fun close() {

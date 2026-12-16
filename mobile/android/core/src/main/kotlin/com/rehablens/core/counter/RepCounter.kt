@@ -38,7 +38,9 @@ class RepCounter(private val p: CounterParams) {
     var direction: Int = 0
     private var state = "READY"
     private var s: Double? = null
-    private var baseline: Double? = null
+    /** Rest value the current cycle is measured from; null until the first valid sample. */
+    var baseline: Double? = null
+        private set
     private var peak = 0.0
     private var trough = 0.0
     private var tStart = 0.0
