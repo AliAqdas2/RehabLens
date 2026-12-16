@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The same values as LightPalette and LivePalette in design/Theme.kt. -->
+<resources>
+    <color name="background">#FFF4F2EE</color>
+    <color name="live_background">#FF0F1416</color>
+</resources>

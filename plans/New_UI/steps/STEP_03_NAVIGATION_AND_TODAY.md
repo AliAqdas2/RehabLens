@@ -8,7 +8,7 @@
 1. **Bundle loading:** `installBundleFromAssets` refreshes its copies when the app version or `SHA256SUMS` changes, and is loaded once by `AppContainer`, off the main thread.
 2. **Starter plan:** `assets/starter_plan.json`, a loader that checks it against the catalog, and a copy into `plan_item`.
 3. **Rules in `core/…/program/`:** due today, next planned day, completion of an item (either side), week status and estimated minutes. All take the date as input.
-4. **Navigation:** add navigation-compose. Rewrite `MainActivity` with the theme, the four tabs and the graph. Remove its camera, permission and pipeline code.
+4. **Navigation:** add navigation-compose. Rewrite `MainActivity` with the theme, the four tabs and the graph. Remove its camera, permission and pipeline code, and its temporary `Theme.RehabLens.Live` in the manifest.
 5. **Today:** `TodayViewModel` and `TodayScreen` with the five states of plan 02 §2, including the "Starter plan" line. Refresh on resume and at midnight.
 6. **Direct start:** remove `SetupPane`. `LiveSessionActivity` asks for the camera at once. If that is refused, its existing explanation is shown.
 7. **Exercises, Progress and Care team** are built in steps 4, 9 and 10. Until then each tab shows its title and one plain sentence. No sample data. Don't hand out a build to users in this state.

@@ -47,7 +47,7 @@ Paths are relative to `mobile/android/` unless they start at the repository root
 
 ## Done when
 
-- [ ] `git status` is clean, and `origin/master` equals `HEAD`.
-- [ ] No ignored file was committed: `git ls-files | grep -iE 'commit\.sh|commit-rules|\.env$'` prints nothing.
-- [ ] All four authors are right and no message has a trailer.
-- [ ] The tracker in plan 05 §7 is filled in. Its update goes into the next step's commit.
+- [x] `git status` is clean, and `origin/master` equals `HEAD`.
+- [x] No ignored file was committed: `git ls-files | grep -iE 'commit\.sh|commit-rules|\.env$'` prints nothing.
+- [x] All four authors are right and no message has a trailer.
+- [x] The tracker in plan 05 §7 is filled in. Its update goes into the next step's commit.

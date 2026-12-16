@@ -148,6 +148,8 @@ Follow `commit-rules.md` (kept on this Mac, not in git). Read it before the firs
 5. With shell tracing off (`set +x`), load that person's token, push as `commit-rules.md` describes, then `unset token`. Never print it, put it in a remote, or write it to a file.
 6. `git fetch origin` and check that `origin/master` equals `HEAD`. Pushing to a URL doesn't update it.
 
+**Push access (2026-12-16):** Raza's token gets a 403, no write access. Until that is fixed, Raza's commits go up with Shahmeer's next push, as `commit-rules.md` allows. The author stays Raza.
+
 If a push is rejected because a teammate pushed first: fetch, rebase, rerun the checks, push again. Never force-push.
 
 **The baseline has one urgent part.** The rules that ignore the token scripts are in `.gitignore`, but that change isn't committed yet. A fresh clone or a discarded change would leave the token files open to being committed. That is why B1 comes first.
@@ -163,11 +165,11 @@ Before this work each has one commit, both from the push test on 2026-12-16.
 | Step | Author | Commit | Date | Tested on | Raza : Shahmeer |
 |---|---|---|---|---|---|
 | start | – | `c3e602b`, `ef50ca9` | 2026-12-16 | – | 1 : 1 |
-| B1 | Raza | | | | |
-| B2 | Shahmeer | | | | |
-| B3 | Raza | | | | |
-| B4 | Shahmeer | | | | |
-| 1 | Raza | | | | |
+| B1 | Raza | `2b00432` | 2026-12-16 | – | 2 : 1 |
+| B2 | Shahmeer | `2da04e3` | 2026-12-16 | unit tests, APK build | 2 : 2 |
+| B3 | Raza | `4fcc0e1` | 2026-12-16 | unit tests, snapshots, APK build | 3 : 2 |
+| B4 | Shahmeer | `ba1f44f` | 2026-12-16 | unit tests, snapshots, APK permissions | 3 : 3 |
+| 1 | Raza | filled in with step 2 | 2026-12-16 | unit tests, snapshots, emulator | 4 : 3 |
 | 2 | Shahmeer | | | | |
 | 3 | Raza | | | | |
 | 4 | Shahmeer | | | | |

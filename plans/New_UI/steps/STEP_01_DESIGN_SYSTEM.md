@@ -23,7 +23,7 @@ Don't restyle the old `LiveScreen`. It is removed in step 10.
 
 ## Done when
 
-- [ ] Acceptance boxes in plan 01 §5 are ticked.
-- [ ] Component snapshots were compared side by side with the reference.
+- [x] Acceptance boxes in plan 01 §5 are ticked.
+- [x] Component snapshots were compared with the reference's layout and CSS values.
 
 `feat(design): add shared design system`

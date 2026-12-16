@@ -35,7 +35,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
@@ -71,6 +70,11 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.rehablens.app.R
+import com.rehablens.app.design.AppDialog
+import com.rehablens.app.design.LiveColors
+import com.rehablens.app.design.LiveType
+import com.rehablens.app.design.PrimaryButton
+import com.rehablens.app.design.RehabTheme
 import com.rehablens.app.bundle.installBundleFromAssets
 import com.rehablens.app.sensors.TiltMonitor
 import com.rehablens.core.bundle.MvpBundle
@@ -106,7 +110,7 @@ class LiveSessionActivity : ComponentActivity() {
         val recordingName = intent.getStringExtra(EXTRA_RECORDING)
 
         setContent {
-            SessionTheme {
+            RehabTheme(live = true) {
                 val loaded by produceState<Result<Loaded>?>(null) {
                     value = withContext(Dispatchers.IO) {
                         runCatching {
@@ -128,7 +132,7 @@ class LiveSessionActivity : ComponentActivity() {
                         stringResource(R.string.session_error), failure.message ?: failure.toString(),
                         stringResource(R.string.close), ::finish,
                     )
-                    session == null -> Box(Modifier.fillMaxSize().background(SessionColors.bg))
+                    session == null -> Box(Modifier.fillMaxSize().background(LiveColors.bg))
                     !begun -> SetupPane(
                         remember { exercisesFrom(session.bundle).map { it.name }.distinct() }, settings.plan,
                     ) { plan ->
@@ -146,7 +150,7 @@ class LiveSessionActivity : ComponentActivity() {
                             Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)),
                         )
                     }
-                    else -> Box(Modifier.fillMaxSize().background(SessionColors.bg)) // system dialog is open
+                    else -> Box(Modifier.fillMaxSize().background(LiveColors.bg)) // system dialog is open
                 }
             }
         }
@@ -266,11 +270,9 @@ private fun Session(bundle: MvpBundle, recording: PoseRecording?, settings: Sess
             settings.noticeSeen = true
             noticeSeen = true
         }
-        AlertDialog(
-            onDismissRequest = {},
-            confirmButton = { TextButton(onClick = accept) { Text(stringResource(R.string.session_notice_ok)) } },
-            title = { Text(stringResource(R.string.session_notice_title)) },
-            text = { Text(stringResource(R.string.session_notice)) },
+        AppDialog(
+            stringResource(R.string.session_notice_title), stringResource(R.string.session_notice),
+            stringResource(R.string.session_notice_ok), accept,
         )
     }
     if (confirmEnd) {
@@ -278,14 +280,10 @@ private fun Session(bundle: MvpBundle, recording: PoseRecording?, settings: Sess
             confirmEnd = false
             if (resumeOnCancel) vm.resume()
         }
-        AlertDialog(
-            onDismissRequest = cancel,
-            confirmButton = {
-                TextButton(onClick = { confirmEnd = false; vm.end() }) { Text(stringResource(R.string.session_end)) }
-            },
-            dismissButton = { TextButton(onClick = cancel) { Text(stringResource(R.string.session_keep_going)) } },
-            title = { Text(stringResource(R.string.session_end_title)) },
-            text = { Text(stringResource(R.string.session_end_text)) },
+        AppDialog(
+            stringResource(R.string.session_end_title), stringResource(R.string.session_end_text),
+            stringResource(R.string.session_end), { confirmEnd = false; vm.end() },
+            stringResource(R.string.session_keep_going), cancel,
         )
     }
     if (showSettings) {
@@ -310,7 +308,7 @@ private fun SettingsSheet(
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
-            Text(stringResource(R.string.settings), style = SessionType.cue, modifier = Modifier.padding(bottom = 8.dp))
+            Text(stringResource(R.string.settings), style = LiveType.cue, modifier = Modifier.padding(bottom = 8.dp))
             SettingRow(stringResource(R.string.session_voice), voice, onVoice)
             if (front != null) SettingRow(stringResource(R.string.front_camera), front, onFront)
         }
@@ -326,7 +324,7 @@ private fun SettingRow(label: String, checked: Boolean, onChange: (Boolean) -> U
             .toggleable(checked, role = Role.Switch, onValueChange = onChange),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, style = SessionType.title, modifier = Modifier.weight(1f))
+        Text(label, style = LiveType.rowTitle, modifier = Modifier.weight(1f))
         Switch(checked = checked, onCheckedChange = null)
     }
 }
@@ -334,33 +332,33 @@ private fun SettingRow(label: String, checked: Boolean, onChange: (Boolean) -> U
 @Composable
 internal fun MessagePane(title: String, text: String, button: String, onClick: () -> Unit) {
     Column(
-        Modifier.fillMaxSize().background(SessionColors.bg).safeDrawingPadding().padding(24.dp),
+        Modifier.fillMaxSize().background(LiveColors.bg).safeDrawingPadding().padding(24.dp),
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(title, style = SessionType.heading)
-        Text(text, style = SessionType.title.copy(color = SessionColors.textSecondary), modifier = Modifier.padding(vertical = 16.dp))
-        FilledButton(button, onClick)
+        Text(title, style = LiveType.screenTitle)
+        Text(text, style = LiveType.rowTitle.copy(color = LiveColors.textSecondary), modifier = Modifier.padding(vertical = 16.dp))
+        PrimaryButton(button, onClick)
     }
 }
 
 /** Stand-in for the Session Summary screen, which is a separate task. */
 @Composable
 internal fun SummaryPane(result: SessionResult, cueText: Map<String, String>, error: String?, onClose: () -> Unit) {
-    Column(Modifier.fillMaxSize().background(SessionColors.bg).safeDrawingPadding().padding(24.dp)) {
+    Column(Modifier.fillMaxSize().background(LiveColors.bg).safeDrawingPadding().padding(24.dp)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Text(
                 stringResource(if (result.completed) R.string.session_summary else R.string.session_summary_early),
-                style = SessionType.heading,
+                style = LiveType.screenTitle,
             )
-            error?.let { Text(it, style = SessionType.title, modifier = Modifier.padding(top = 12.dp)) }
+            error?.let { Text(it, style = LiveType.rowTitle, modifier = Modifier.padding(top = 12.dp)) }
             if (result.sets.isEmpty()) {
-                Text(stringResource(R.string.session_summary_empty), style = SessionType.title, modifier = Modifier.padding(top = 24.dp))
+                Text(stringResource(R.string.session_summary_empty), style = LiveType.rowTitle, modifier = Modifier.padding(top = 24.dp))
             }
             for (set in result.sets) {
                 val side = stringResource(if (set.side == "left") R.string.session_left else R.string.session_right)
                 Text(
                     stringResource(R.string.session_summary_set, set.setIndex + 1) + " · ${set.exerciseName}, $side",
-                    style = SessionType.cue, modifier = Modifier.padding(top = 24.dp),
+                    style = LiveType.cue, modifier = Modifier.padding(top = 24.dp),
                 )
                 val lines = listOfNotNull(
                     stringResource(R.string.session_summary_count, set.reps.size, set.counterStatus),
@@ -372,10 +370,10 @@ internal fun SummaryPane(result: SessionResult, cueText: Map<String, String>, er
                         stringResource(R.string.session_summary_range, r.joinToString(", ") { "${it.roundToInt()}°" })
                     },
                 ) + set.cues.map { (id, n) -> stringResource(R.string.session_summary_flag, cueText[id] ?: id, n) }
-                for (line in lines) Text(line, style = SessionType.label)
+                for (line in lines) Text(line, style = LiveType.secondary)
             }
         }
-        FilledButton(stringResource(R.string.close), onClose)
+        PrimaryButton(stringResource(R.string.close), onClose)
     }
 }
 
@@ -384,37 +382,37 @@ internal fun SetupPane(exercises: List<String>, initial: SessionPlan, onStart: (
     var reps by rememberSaveable { mutableIntStateOf(initial.repsPerSet) }
     var sets by rememberSaveable { mutableIntStateOf(initial.sets) }
     var rest by rememberSaveable { mutableIntStateOf(initial.restSec) }
-    Column(Modifier.fillMaxSize().background(SessionColors.bg).safeDrawingPadding().padding(24.dp)) {
+    Column(Modifier.fillMaxSize().background(LiveColors.bg).safeDrawingPadding().padding(24.dp)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            Text(stringResource(R.string.session_setup), style = SessionType.heading)
+            Text(stringResource(R.string.session_setup), style = LiveType.screenTitle)
             Text(
                 stringResource(R.string.session_setup_sub), modifier = Modifier.padding(vertical = 12.dp),
-                style = SessionType.title.copy(color = SessionColors.textSecondary),
+                style = LiveType.rowTitle.copy(color = LiveColors.textSecondary),
             )
-            for (name in exercises) Text(name, style = SessionType.title, modifier = Modifier.padding(vertical = 3.dp))
+            for (name in exercises) Text(name, style = LiveType.rowTitle, modifier = Modifier.padding(vertical = 3.dp))
             Spacer(Modifier.height(20.dp))
             Stepper(stringResource(R.string.session_setup_reps), reps, 1..30, 1) { reps = it }
             Stepper(stringResource(R.string.session_setup_sets), sets, 1..10, 1) { sets = it }
             if (sets > 1) Stepper(stringResource(R.string.session_setup_rest), rest, 0..300, 10) { rest = it }
         }
-        FilledButton(stringResource(R.string.session_setup_start), { onStart(SessionPlan(reps, sets, rest)) })
+        PrimaryButton(stringResource(R.string.session_setup_start), { onStart(SessionPlan(reps, sets, rest)) })
     }
 }
 
 @Composable
 private fun Stepper(label: String, value: Int, range: IntRange, step: Int, onChange: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, style = SessionType.title, modifier = Modifier.weight(1f))
+        Text(label, style = LiveType.rowTitle, modifier = Modifier.weight(1f))
         val less = stringResource(R.string.session_setup_less, label)
         val more = stringResource(R.string.session_setup_more, label)
         TextButton(
             onClick = { onChange((value - step).coerceIn(range)) }, enabled = value > range.first,
             modifier = Modifier.size(48.dp).semantics { contentDescription = less },
-        ) { Text("−", style = SessionType.heading) }
-        Text("$value", style = SessionType.cue, textAlign = TextAlign.Center, modifier = Modifier.width(48.dp))
+        ) { Text("−", style = LiveType.screenTitle) }
+        Text("$value", style = LiveType.cue, textAlign = TextAlign.Center, modifier = Modifier.width(48.dp))
         TextButton(
             onClick = { onChange((value + step).coerceIn(range)) }, enabled = value < range.last,
             modifier = Modifier.size(48.dp).semantics { contentDescription = more },
-        ) { Text("+", style = SessionType.heading) }
+        ) { Text("+", style = LiveType.screenTitle) }
     }
 }

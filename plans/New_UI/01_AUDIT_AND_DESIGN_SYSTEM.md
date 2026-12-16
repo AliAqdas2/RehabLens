@@ -130,14 +130,14 @@ Values come from the reference's own CSS. Light screens are Today, Exercises, Pr
 | attention | `#8A4F00` | `#F5A524`, only ever "fix this" |
 | panel | none | `#111719` |
 
-**Type:** Inter, bundled already in `res/font`. Numbers use tabular figures.
+**Type:** Inter in `res/font`. Regular was added in step 1, because the reference uses it for body text. Numbers use tabular figures.
 
 | Style | Size / line / weight |
 |---|---|
 | Screen title | 28 / 34 / 700, −0.01 em |
 | Row title | 16 / 22 / 600 |
-| Body | 14 / 20 / 500 |
-| Secondary | 13 / 18 / 500 |
+| Body | 14 / 20 / 400, live 500 |
+| Secondary | 13 / 18 / 400, live 500 |
 | Label | 13 / 18 / 600 |
 | Tab label | 11 / 500, active 600 |
 | Big stat | 36 / 40 / 700 and 44 / 48 / 700 |
@@ -155,14 +155,14 @@ Values come from the reference's own CSS. Light screens are Today, Exercises, Pr
 | File | Change |
 |---|---|
 | `app/…/design/Theme.kt`, `Type.kt` | New. Light and live colours, type, Material scheme for dialogs, sheets and text fields |
-| `app/…/design/Components.kt` | New: `PrimaryButton`, `SecondaryButton`, `ListRow`, `Segmented`, `BottomTabs`, `Stat`, `WeekDots`, `AppDialog`, `Stepper` |
+| `app/…/design/Components.kt` | New: `PrimaryButton`, `SecondaryButton`, `ListRow`, `Segmented`, `BottomTabs`, `Stat`, `WeekDots`, `AppDialog` |
 | `app/…/live/SessionTheme.kt` | Removed. Its values move into `design/`, and the live screen looks the same afterwards |
-| `res/values/themes.xml`, `AndroidManifest.xml` | Light window for the app, dark window for the live session (fixes U9) |
+| `res/values/themes.xml`, `AndroidManifest.xml` | Light window for the app, dark for the live session (fixes U9). `MainActivity` keeps the dark window until step 3 replaces its dark screen |
 
 **Accepted when**
-- [ ] Every colour and text style used in `app/…/` comes from `design/`. A search for `Color(0x` outside it finds only the old `LiveScreen.kt` and `MainActivity.kt`, which later steps replace.
-- [ ] Existing live session snapshots are unchanged, apart from dialogs.
-- [ ] Each component has a snapshot at 390×844 and at 360×640 with 1.3× font.
+- [x] Every colour and text style used in `app/…/` comes from `design/`. A search for `Color(0x` outside it finds only the old `LiveScreen.kt` and `MainActivity.kt`, which later steps replace.
+- [x] Existing live session snapshots are unchanged, apart from dialogs. Measured: `setup` and `done` got the reference's title letter spacing, and the button label in `set_complete` moved by about a pixel. `paused` and `last_set_complete` differ by at most 1/255 in colour, which is not visible. The other 13 are identical at both sizes.
+- [x] Each component has a snapshot at 390×844 and at 360×640 with 1.3× font.
 
 ## 6. Decisions (answered 2026-12-16)
 

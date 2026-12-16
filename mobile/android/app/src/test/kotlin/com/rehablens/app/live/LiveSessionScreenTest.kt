@@ -1,5 +1,6 @@
 package com.rehablens.app.live
 
+import com.rehablens.app.design.RehabTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -62,7 +63,7 @@ class LiveSessionScreenTest(private val size: String) {
 
     private fun content(screen: @Composable () -> Unit) {
         RuntimeEnvironment.setQualifiers("$size-port-mdpi")
-        compose.setContent { SessionTheme { screen() } }
+        compose.setContent { RehabTheme(live = true) { screen() } }
     }
 
     private fun show(state: SessionState, overlay: OverlayFrame, actions: SessionActions = SessionActions()) = content {

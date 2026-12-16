@@ -1,5 +1,8 @@
 package com.rehablens.app.live
 
+import com.rehablens.app.design.LiveColors
+import com.rehablens.app.design.LiveType
+import com.rehablens.app.design.overCamera
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -62,10 +65,10 @@ object SkeletonGuideFigure : GuideFigure {
             limbs.lineTo(to.x, to.y)
         }
         drawPath(
-            limbs, SessionColors.ghost,
+            limbs, LiveColors.ghost,
             style = Stroke(16.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
         )
-        at[NOSE]?.let { drawCircle(SessionColors.ghost, headRadius(at::get) + 2.dp.toPx(), it) }
+        at[NOSE]?.let { drawCircle(LiveColors.ghost, headRadius(at::get) + 2.dp.toPx(), it) }
         val dashes = Stroke(
             1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 4.dp.toPx())),
         )
@@ -105,7 +108,7 @@ internal fun SessionOverlay(
 private fun DrawScope.drawPatient(pose: SmoothedPose, o: OverlayFrame, text: TextMeasurer, toView: (Point) -> Offset) {
     val alpha = if (o.dimmed) 0.4f else 1f
     val at = LandmarkName.entries.mapNotNull { n -> pose[n]?.let { n to toView(it) } }.toMap()
-    val line = SessionColors.skeleton.copy(alpha = alpha)
+    val line = LiveColors.skeleton.copy(alpha = alpha)
     val width = 4.dp.toPx()
     for ((a, b) in BONES) {
         drawLine(line, at[a] ?: continue, at[b] ?: continue, width, StrokeCap.Round)
@@ -127,12 +130,12 @@ private fun DrawScope.drawPatient(pose: SmoothedPose, o: OverlayFrame, text: Tex
         if (name != NOSE && name != o.problemJoint) drawCircle(line, 6.dp.toPx(), p)
     }
     val problem = o.problemJoint?.let { at[it] } ?: return
-    drawCircle(SessionColors.warn, 8.dp.toPx(), problem)
-    drawCircle(SessionColors.warn, 18.dp.toPx(), problem, style = Stroke(2.dp.toPx()))
+    drawCircle(LiveColors.warn, 8.dp.toPx(), problem)
+    drawCircle(LiveColors.warn, 18.dp.toPx(), problem, style = Stroke(2.dp.toPx()))
     val value = o.angle ?: return
     val label = text.measure(
         "${value.roundToInt()}°",
-        SessionType.readout.copy(fontSize = 15.sp, color = SessionColors.warn).overCamera(),
+        LiveType.label.copy(fontSize = 15.sp, color = LiveColors.warn).overCamera(),
     )
     // Beside the ring, on the outer side of the body.
     val hips = listOfNotNull(at[LEFT_HIP], at[RIGHT_HIP])

@@ -1,5 +1,9 @@
 package com.rehablens.app.live
 
+import com.rehablens.app.design.LiveColors
+import com.rehablens.app.design.LiveType
+import com.rehablens.app.design.PrimaryButton
+import com.rehablens.app.design.RehabTheme
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -24,18 +28,18 @@ class ReplayLauncherActivity : ComponentActivity() {
         enableEdgeToEdge()
         val recordings = assets.list("").orEmpty().filter { it.endsWith(".json") }.sorted()
         setContent {
-            SessionTheme {
+            RehabTheme(live = true) {
                 Column(
-                    Modifier.fillMaxSize().background(SessionColors.bg).safeDrawingPadding()
+                    Modifier.fillMaxSize().background(LiveColors.bg).safeDrawingPadding()
                         .verticalScroll(rememberScrollState()).padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text("Replay", style = SessionType.heading)
+                    Text("Replay", style = LiveType.screenTitle)
                     Text(
                         "Synthetic recordings. Recognition is scripted here: the trained recognizer is not used.",
-                        style = SessionType.label,
+                        style = LiveType.secondary,
                     )
-                    for (name in recordings) FilledButton(name.removeSuffix(".json"), { open(name) })
+                    for (name in recordings) PrimaryButton(name.removeSuffix(".json"), { open(name) })
                 }
             }
         }

@@ -1,7 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Only the window before the first frame. Everything else is in design/Theme.kt. -->
 <resources>
-    <style name="Theme.RehabLens" parent="android:Theme.Material.NoActionBar">
-        <item name="android:statusBarColor">#FF0B1220</item>
-        <item name="android:navigationBarColor">#FF0B1220</item>
+    <style name="Theme.RehabLens" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/background</item>
+        <item name="android:statusBarColor">@color/background</item>
+        <item name="android:navigationBarColor">@color/background</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+    <style name="Theme.RehabLens.Live" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/live_background</item>
+        <item name="android:statusBarColor">@color/live_background</item>
+        <item name="android:navigationBarColor">@color/live_background</item>
     </style>
 </resources>

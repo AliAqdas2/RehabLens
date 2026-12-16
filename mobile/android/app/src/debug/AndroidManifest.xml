@@ -5,6 +5,7 @@
         <activity
             android:name=".live.ReplayLauncherActivity"
             android:exported="true"
+            android:theme="@style/Theme.RehabLens.Live"
             android:label="RehabLens Replay"
             android:taskAffinity="com.rehablens.app.replay">
             <intent-filter>

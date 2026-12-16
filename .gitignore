@@ -205,6 +205,8 @@ ios/Pods/
 mobile/android/.gradle/
 mobile/android/.kotlin/
 mobile/android/**/build/
+mobile/android/app/src/test/snapshots/*_actual.png
+mobile/android/app/src/test/snapshots/*_compare.png
 mobile/android/local.properties
 mobile/android/app/src/main/assets/final_mp_v1/
 mobile/android/*.iml

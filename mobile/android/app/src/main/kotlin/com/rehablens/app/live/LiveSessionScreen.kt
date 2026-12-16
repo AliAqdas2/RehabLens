@@ -48,6 +48,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import com.rehablens.app.R
+import com.rehablens.app.design.LiveColors
+import com.rehablens.app.design.LiveType
+import com.rehablens.app.design.PrimaryButton
+import com.rehablens.app.design.SecondaryButton
+import com.rehablens.app.design.overCamera
 import com.rehablens.core.live.OverlayFrame
 import com.rehablens.core.live.SessionState
 import com.rehablens.core.live.SessionStatus
@@ -80,7 +85,7 @@ fun LiveSessionScreen(
 ) {
     val (cue, subCue) = messages(state)
     val top = safeArea.calculateTopPadding()
-    Box(Modifier.fillMaxSize().background(SessionColors.bg)) {
+    Box(Modifier.fillMaxSize().background(LiveColors.bg)) {
         camera?.invoke(Modifier.fillMaxSize())
         val reps = stringResource(R.string.session_view_reps, state.repCount, state.plan.repsPerSet)
         val description = stringResource(R.string.session_view_description, "$reps $cue")
@@ -99,11 +104,11 @@ fun LiveSessionScreen(
                 if (state.needsLight) {
                     Text(
                         stringResource(R.string.session_light),
-                        style = SessionType.label,
+                        style = LiveType.secondary,
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .padding(12.dp)
-                            .background(SessionColors.buttonFill, RoundedCornerShape(50))
+                            .background(LiveColors.buttonFill, RoundedCornerShape(50))
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                     )
                 }
@@ -157,12 +162,12 @@ private fun TopBar(state: SessionState, actions: SessionActions, modifier: Modif
         Column(Modifier.weight(1f).padding(horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 state.exercise?.name ?: stringResource(R.string.session_detecting_title),
-                style = SessionType.title.overCamera(), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = LiveType.rowTitle.overCamera(), maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             val set = stringResource(R.string.session_set, state.setIndex + 1, state.plan.sets)
             Text(
                 state.exercise?.let { "${sideLabel(it.side)} · $set" } ?: set,
-                style = SessionType.label.overCamera(),
+                style = LiveType.secondary.overCamera(),
             )
         }
         if (state.status == SessionStatus.PAUSED) {
@@ -194,8 +199,8 @@ private fun CircleButton(label: String, onClick: () -> Unit, icon: DrawScope.() 
         Modifier
             .size(44.dp)
             .clip(CircleShape)
-            .background(SessionColors.buttonFill)
-            .border(1.dp, SessionColors.outline, CircleShape)
+            .background(LiveColors.buttonFill)
+            .border(1.dp, LiveColors.outline, CircleShape)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
@@ -206,20 +211,20 @@ private fun CircleButton(label: String, onClick: () -> Unit, icon: DrawScope.() 
 private fun RepCounter(state: SessionState, modifier: Modifier) {
     val description = stringResource(R.string.session_view_reps, state.repCount, state.plan.repsPerSet)
     Column(modifier.clearAndSetSemantics { contentDescription = description }) {
-        Text("${state.repCount}", style = SessionType.reps.overCamera())
+        Text("${state.repCount}", style = LiveType.reps.overCamera())
         Text(
             stringResource(R.string.session_of_reps, state.plan.repsPerSet),
-            style = SessionType.label.overCamera(),
+            style = LiveType.secondary.overCamera(),
             modifier = Modifier.padding(top = 4.dp),
         )
-        state.exercise?.let { Text(it.counterStatus, style = SessionType.label.overCamera()) }
+        state.exercise?.let { Text(it.counterStatus, style = LiveType.secondary.overCamera()) }
     }
 }
 
 @Composable
 private fun Legend(modifier: Modifier) {
     Column(modifier, horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        LegendRow(stringResource(R.string.session_you)) { drawCircle(SessionColors.skeleton) }
+        LegendRow(stringResource(R.string.session_you)) { drawCircle(LiveColors.skeleton) }
         LegendRow(stringResource(R.string.session_guide)) {
             drawCircle(Color.White.copy(alpha = 0.6f), size.minDimension / 2 - 0.5.dp.toPx(), style = Stroke(1.dp.toPx()))
         }
@@ -231,7 +236,7 @@ private fun LegendRow(label: String, dot: DrawScope.() -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Canvas(Modifier.size(6.dp), dot)
         Spacer(Modifier.width(5.dp))
-        Text(label, style = SessionType.label.overCamera())
+        Text(label, style = LiveType.secondary.overCamera())
     }
 }
 
@@ -239,12 +244,12 @@ private fun LegendRow(label: String, dot: DrawScope.() -> Unit) {
 private fun BigTimer(state: SessionState, modifier: Modifier) {
     when (state.status) {
         SessionStatus.COUNTDOWN ->
-            Text("${state.secondsLeft}", style = SessionType.countdown.overCamera(), modifier = modifier)
+            Text("${state.secondsLeft}", style = LiveType.countdown.overCamera(), modifier = modifier)
         SessionStatus.SET_COMPLETE -> if (resting(state)) Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(stringResource(R.string.session_rest), style = SessionType.cue.overCamera())
+            Text(stringResource(R.string.session_rest), style = LiveType.cue.overCamera())
             Text(
                 "%d:%02d".format(state.secondsLeft / 60, state.secondsLeft % 60),
-                style = SessionType.reps.overCamera(),
+                style = LiveType.reps.overCamera(),
             )
         }
         else -> Unit
@@ -259,27 +264,27 @@ private fun BottomPanel(
     actions: SessionActions,
     bottomPadding: androidx.compose.ui.unit.Dp,
 ) {
-    Column(Modifier.fillMaxWidth().background(SessionColors.panel)) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(SessionColors.panelBorder))
+    Column(Modifier.fillMaxWidth().background(LiveColors.panel)) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(LiveColors.panelBorder))
         Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = bottomPadding)) {
             // Room for a two-line cue, so the panel doesn't jump when one appears.
             Column(Modifier.heightIn(min = 70.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
-                Text(cue, style = SessionType.cue)
+                Text(cue, style = LiveType.cue)
                 if (subCue.isNotEmpty()) {
-                    Text(subCue, style = SessionType.label, modifier = Modifier.padding(top = 4.dp))
+                    Text(subCue, style = LiveType.secondary, modifier = Modifier.padding(top = 4.dp))
                 }
             }
             when (state.status) {
                 SessionStatus.PAUSED -> {
-                    FilledButton(stringResource(R.string.session_resume), actions.onResume)
+                    PrimaryButton(stringResource(R.string.session_resume), actions.onResume)
                     EndButton(actions.onEnd, 10)
                     TextButton(onClick = actions.onSettings, modifier = Modifier.fillMaxWidth().height(48.dp)) {
-                        Text(stringResource(R.string.settings), style = SessionType.button)
+                        Text(stringResource(R.string.settings), style = LiveType.button)
                     }
                 }
                 SessionStatus.SET_COMPLETE -> {
                     val last = !resting(state)
-                    FilledButton(
+                    PrimaryButton(
                         stringResource(if (last) R.string.session_finish else R.string.session_next_set),
                         actions.onFinishRest,
                     )
@@ -314,20 +319,20 @@ private fun AngleRow(state: SessionState) {
         Modifier.fillMaxWidth().padding(top = 18.dp).semantics(mergeDescendants = true) {},
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(stringResource(label), style = SessionType.label)
+        Text(stringResource(label), style = LiveType.secondary)
         Text(
             if (typical == null) angle
             else stringResource(R.string.session_angle, angle, typical.low.roundToInt(), typical.high.roundToInt()),
-            style = SessionType.readout,
+            style = LiveType.label,
             textAlign = TextAlign.End,
         )
     }
     Canvas(Modifier.padding(top = 10.dp).fillMaxWidth().height(6.dp)) {
         fun x(v: Double) = ((v - start) / (end - start)).coerceIn(0.0, 1.0).toFloat() * size.width
-        drawRoundRect(SessionColors.track, cornerRadius = CornerRadius(3.dp.toPx()))
+        drawRoundRect(LiveColors.track, cornerRadius = CornerRadius(3.dp.toPx()))
         if (typical != null) {
             drawRect(
-                SessionColors.zone, Offset(x(typical.low), 0f),
+                LiveColors.zone, Offset(x(typical.low), 0f),
                 Size(x(typical.high) - x(typical.low), size.height),
             )
         }
@@ -342,27 +347,5 @@ private fun AngleRow(state: SessionState) {
 }
 
 @Composable
-internal fun FilledButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    TextButton(
-        onClick = onClick,
-        shape = RoundedCornerShape(10.dp),
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(SessionColors.zone),
-    ) { Text(label, style = SessionType.button) }
-}
-
-@Composable
-private fun EndButton(onClick: () -> Unit, topSpace: Int) {
-    TextButton(
-        onClick = onClick,
-        shape = RoundedCornerShape(10.dp),
-        modifier = Modifier
-            .padding(top = topSpace.dp)
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .border(1.dp, SessionColors.outline, RoundedCornerShape(10.dp)),
-    ) { Text(stringResource(R.string.session_end), style = SessionType.button) }
-}
+private fun EndButton(onClick: () -> Unit, topSpace: Int) =
+    SecondaryButton(stringResource(R.string.session_end), onClick, Modifier.padding(top = topSpace.dp))
