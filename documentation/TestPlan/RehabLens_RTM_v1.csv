@@ -1,0 +1,95 @@
+Requirement ID,Category,Priority,SRS status,Requirement (short),Test IDs,Test levels,Test case statuses,Execution status,Covered
+FR-PAT-01,Functional,High,Partial,"Today screen: dose, schedule, duration, starter vs prescribed",TC-PAT-01; TC-PAT-02; TC-PAT-03; TC-PAT-04,System; Unit,TC-PAT-01=Passed; TC-PAT-02=Passed; TC-PAT-03=Passed; TC-PAT-04=Blocked,Partly passed (3/4),Yes
+FR-PAT-02,Functional,High,Partial,Start remaining plan in order or one selected exercise,TC-PAT-05; TC-PAT-06; TC-PAT-07,Unit,TC-PAT-05=Passed; TC-PAT-06=Passed; TC-PAT-07=Passed,Passed,Yes
+FR-PAT-03,Functional,Medium,Implemented,Read-only catalogue of 8 exercises by posture,TC-PAT-08,System,TC-PAT-08=Passed,Passed,Yes
+FR-PAT-04,Functional,High,Implemented,Mandatory safety notice before first session,TC-PAT-09; TC-PAT-10,System,TC-PAT-09=Not run; TC-PAT-10=Not run,Not run,Yes
+FR-PAT-05,Functional,High,Implemented,Never invent unapproved clinical instructions,TC-PAT-11,Unit,TC-PAT-11=Not run,Not run,Yes
+FR-PAT-06,Functional,Medium,Implemented,"Pause, resume, skip, end rest, voice/camera toggle, end with confirmation",TC-PAT-12; TC-PAT-13,Unit; System,TC-PAT-12=Passed; TC-PAT-13=Not run,Partly passed (1/2),Yes
+FR-CAM-01,Functional,High,Implemented,Camera only while LiveSessionActivity is in foreground,TC-CAM-01; TC-CAM-02,System,TC-CAM-01=Passed; TC-CAM-02=Not run,Partly passed (1/2),Yes
+FR-CAM-02,Functional,High,Implemented,"RAM-only frames, >= 28 ms throttle, KEEP_ONLY_LATEST",TC-CAM-03; TC-CAM-04,System; Integration,TC-CAM-03=Not run; TC-CAM-04=Not run,Not run,Yes
+FR-CAM-03,Functional,Medium,Implemented,Permission refused / camera failure recovery state,TC-CAM-05,System,TC-CAM-05=Not run,Not run,Yes
+FR-CAM-04,Functional,High,Implemented,ReadyCheck: 1.0 s stillness <= 5 deg or 8.0 s visibility; reset after 8 steps,TC-CAM-06; TC-CAM-07; TC-CAM-08; TC-CAM-09,Unit,TC-CAM-06=Passed; TC-CAM-07=Passed; TC-CAM-08=Not run; TC-CAM-09=Passed,Partly passed (3/4),Yes
+FR-CAM-05,Functional,High,Implemented,"Tilt > 30 deg pauses angles, 'Stand your phone upright'",TC-CAM-10; TC-CAM-11,Unit; System,TC-CAM-10=Passed; TC-CAM-11=Not run,Partly passed (1/2),Yes
+FR-CAM-06,Functional,Medium,Partial,Quality gate: luma < 45 or visibility < 0.65 for 1.0 s; extensible,TC-CAM-12; TC-CAM-13,Unit,TC-CAM-12=Passed; TC-CAM-13=Not run,Partly passed (1/2),Yes
+FR-POSE-01,Functional,High,Implemented,"MediaPipe 0.10.32 Full, VIDEO, CPU, 0.5 thresholds, 33+33 landmarks",TC-POSE-01; TC-CON-01,Integration; Unit,TC-POSE-01=Not run; TC-CON-01=Not run,Not run,Yes
+FR-POSE-02,Functional,High,Implemented,Per-landmark visibility propagated to features and gates,TC-POSE-02,Unit,TC-POSE-02=Passed,Passed,Yes
+FR-POSE-03,Functional,High,Implemented,"Missing = valid 0, never interpolated",TC-POSE-03,Unit,TC-POSE-03=Passed,Passed,Yes
+FR-POSE-04,Functional,High,Implemented,15.0 Hz resampling; backfill up to 64 steps after gaps > 500 ms,TC-POSE-04; TC-POSE-05,Unit,TC-POSE-04=Passed; TC-POSE-05=Not run,Partly passed (1/2),Yes
+FR-POSE-05,Functional,Medium,Implemented,Skeleton overlay after first complete rep,TC-POSE-06; TC-POSE-07,Unit,TC-POSE-06=Passed; TC-POSE-07=Passed,Passed,Yes
+FR-REP-01,Functional,High,Implemented,Count only the selected exercise; never auto-switch,TC-REP-01; TC-REP-12,Unit; Acceptance,TC-REP-01=Passed; TC-REP-12=Not run,Partly passed (1/2),Yes
+FR-REP-02,Functional,Medium,Implemented,"MovementCheck hold: p >= 0.8 other, < 0.2 own, 45 steps; Count anyway",TC-REP-02; TC-REP-03; TC-REP-14; TC-REP-04; TC-REP-13,Unit; Acceptance,TC-REP-02=Passed; TC-REP-03=Passed; TC-REP-14=Not run; TC-REP-04=Passed; TC-REP-13=Not run,Partly passed (3/5),Yes
+FR-REP-03,Functional,High,Implemented,Counting signal per exercise from catalog_v1.json,TC-REP-05; TC-REP-06; TC-REP-12,Unit; Acceptance,TC-REP-05=Passed; TC-REP-06=Passed; TC-REP-12=Not run,Partly passed (2/3),Yes
+FR-REP-04,Functional,High,Implemented,"Shallow reversals counted as incompleteReps, not reps",TC-REP-07; TC-REP-08,Unit,TC-REP-07=Passed; TC-REP-08=Not run,Partly passed (1/2),Yes
+FR-REP-05,Functional,Medium,Implemented,"Bilateral tracking, >50% overlap counted once",TC-REP-09; TC-REP-12,Unit; Acceptance,TC-REP-09=Passed; TC-REP-12=Not run,Partly passed (1/2),Yes
+FR-REP-06,Functional,High,Partial,"Phases OUT/HOLD/RETURN with ms offsets, persisted",TC-REP-10; TC-REP-11,Unit; Integration,TC-REP-10=Not run; TC-REP-11=Blocked,Not run,Yes
+FR-KIN-01,Functional,High,Implemented,AngleTCN residual angles on six limb routes,TC-KIN-01; TC-KIN-02,Integration; Unit,TC-KIN-01=Not run; TC-KIN-02=Passed,Partly passed (1/2),Yes
+FR-KIN-02,Functional,High,Implemented,DisplayAngles 180-x / 90-x with bound inversion,TC-KIN-03,Unit,TC-KIN-03=Passed,Passed,Yes
+FR-KIN-03,Functional,High,Implemented,Per-rep ROM and duration when start known,TC-KIN-04; TC-KIN-05,Unit,TC-KIN-04=Not run; TC-KIN-05=Passed,Partly passed (1/2),Yes
+FR-KIN-04,Functional,High,Implemented,"Hide degrees for diagnostic_only classes 10-12, 14-16",TC-KIN-06,System,TC-KIN-06=Passed,Passed,Yes
+FR-KIN-05,Functional,Medium,Target,Left-right symmetry with propagated uncertainty,TC-KIN-07,Unit,TC-KIN-07=Blocked,Blocked (Target),Yes
+FR-KIN-06,Functional,Medium,Target,Trunk lean vs resting posture (trunkLeanDeg),TC-KIN-08,Unit,TC-KIN-08=Blocked,Blocked (Target),Yes
+FR-ASM-01,Functional,High,Partial,"Structured findings: kind, joint, phase, interval, reference source",TC-ASM-01,Unit,TC-ASM-01=Not run,Not run,Yes
+FR-ASM-02,Functional,Medium,Partial,below_goal / goal_reached only with clinician goal; else 'typical',TC-ASM-02,Unit,TC-ASM-02=Not run,Not run,Yes
+FR-ASM-03,Functional,High,Implemented,"One cue at a time, 10.0 s cooldown, cleared on limb loss",TC-ASM-03; TC-ASM-04; TC-ASM-05,Unit,TC-ASM-03=Passed; TC-ASM-04=Passed; TC-ASM-05=Not run,Partly passed (2/3),Yes
+FR-ASM-04,Functional,Medium,Implemented,3D guide after first rep with known start,TC-ASM-06,Unit,TC-ASM-06=Passed,Passed,Yes
+FR-ASM-05,Functional,High,Implemented,"No 'correct form', diagnosis or prescription wording",TC-PAT-11,Unit,TC-PAT-11=Not run,Not run,Yes
+FR-ASM-06,Functional,Medium,Implemented,"Tones, haptics, VoiceGate TTS; rules vs learned model documented",TC-ASM-07; TC-ASM-08,Unit; System,TC-ASM-07=Passed; TC-ASM-08=Not run,Partly passed (1/2),Yes
+FR-UNC-01,Functional,High,Partial,Uncertainty interval / reliability score on every reported value,TC-ASM-01; TC-UNC-01,Unit,TC-ASM-01=Not run; TC-UNC-01=Not run,Not run,Yes
+FR-UNC-02,Functional,High,Target,"Split-conformal calibration on calibration subjects, locked test once",TC-UNC-02; TC-UNC-03,Unit; Acceptance,TC-UNC-02=Passed; TC-UNC-03=Blocked,Partly passed (1/2),Yes
+FR-UNC-03,Functional,High,Implemented,Interval-straddling silence,TC-UNC-04,Unit,TC-UNC-04=Not run,Not run,Yes
+FR-UNC-04,Functional,High,Partial,Withhold cues / mark findings WITHHELD below threshold or failed gates,TC-UNC-05,Unit,TC-UNC-05=Not run,Not run,Yes
+FR-UNC-05,Functional,High,Target,"Persist withheld items with reason code, value omitted",TC-UNC-06,Integration,TC-UNC-06=Blocked,Blocked (Target),Yes
+FR-UNC-06,Functional,Medium,Partial,Tell the patient calmly; no silent zeros,TC-UNC-07,System,TC-UNC-07=Passed,Passed,Yes
+FR-VIEW-01,Functional,Medium,Implemented,Pre-session placement instructions per posture,TC-VIEW-01,System,TC-VIEW-01=Passed,Passed,Yes
+FR-VIEW-02,Functional,High,Partial,"Detect tilt, occlusion/exit >= 500 ms, stall >= 1000 ms, darkness; specific advice",TC-VIEW-02; TC-VIEW-03; TC-VIEW-04,Unit,TC-VIEW-02=Passed; TC-VIEW-03=Not run; TC-VIEW-04=Not run,Partly passed (1/3),Yes
+FR-VIEW-03,Functional,High,Target,Recommend better view from per-view error tables,TC-VIEW-05,Integration,TC-VIEW-05=Blocked,Blocked (Target),Yes
+FR-VIEW-04,Functional,Medium,Partial,Reset ReadyCheck after reposition; store view per set,TC-VIEW-06,Integration,TC-VIEW-06=Not run,Not run,Yes
+FR-VIEW-05,Functional,Medium,Target,State 'not reported' when no view can measure,TC-VIEW-07,System,TC-VIEW-07=Blocked,Blocked (Target),Yes
+FR-HIS-01,Functional,High,Partial,Per-set transactional save; close orphaned sessions,TC-HIS-01; TC-HIS-02,Integration; System,TC-HIS-01=Passed; TC-HIS-02=Not run,Partly passed (1/2),Yes
+FR-HIS-02,Functional,High,Partial,"Complete session record incl. phases, findings, reasons, bundleId",TC-REP-11; TC-UNC-06; TC-HIS-03,Integration,TC-REP-11=Blocked; TC-UNC-06=Blocked; TC-HIS-03=Passed,Partly passed (1/3),Yes
+FR-HIS-03,Functional,Medium,Implemented,session_target snapshot decouples history from plan,TC-HIS-04,Integration,TC-HIS-04=Passed,Passed,Yes
+FR-HIS-04,Functional,High,Partial,"SummaryPane: sets, reps, incomplete, cues, withheld",TC-HIS-05; TC-HIS-06,System,TC-HIS-05=Passed; TC-HIS-06=Not run,Partly passed (1/2),Yes
+FR-HIS-05,Functional,Medium,Target,"Progress tab, feeling, delete session / all data",TC-HIS-07,System,TC-HIS-07=Blocked,Blocked (Target),Yes
+FR-CLN-01,Functional,High,Target,Role auth + relationship-based access control,TC-CLN-01; TC-CLN-02,Integration,TC-CLN-01=Blocked; TC-CLN-02=Blocked,Blocked (Target),Yes
+FR-CLN-02,Functional,High,Target,"Clinician assigns exercises, dose, optional ROM goals",TC-CLN-03,Integration,TC-CLN-03=Blocked,Blocked (Target),Yes
+FR-CLN-03,Functional,High,Target,Download assignments; offline sessions unaffected,TC-PAT-04; TC-CLN-04,System,TC-PAT-04=Blocked; TC-CLN-04=Blocked,Blocked (Target),Yes
+FR-CLN-04,Functional,High,Target,Idempotent async upload; deletions propagate,TC-CLN-05,Integration,TC-CLN-05=Blocked,Blocked (Target),Yes
+FR-CLN-05,Functional,High,Target,"Dashboard: sessions, detail, withheld, ROM trends with error bands",TC-CLN-06,System,TC-CLN-06=Blocked,Blocked (Target),Yes
+FR-CLN-06,Functional,Medium,Partial,Python reference engine callable offline,TC-KIN-02,Unit,TC-KIN-02=Passed,Passed,Yes
+NFR-PERF-01,Non-functional,High,Specified,Pose rate >= 15.0 /s; UI tick 33 ms,TC-PERF-01,System,TC-PERF-01=Not run,Not run,Yes
+NFR-PERF-02,Non-functional,High,Specified,"Frame-to-overlay <= 100 ms median, <= 150 ms p95 over 10 min",TC-PERF-02,System,TC-PERF-02=Not run,Not run,Yes
+NFR-PERF-03,Non-functional,High,Implemented,"Drop frames (KEEP_ONLY_LATEST), never queue",TC-CAM-04; TC-PERF-03,Integration; System,TC-CAM-04=Not run; TC-PERF-03=Not run,Not run,Yes
+NFR-PERF-04,Non-functional,High,Specified,No I/O on pose thread; models < 10 MB total,TC-PERF-04; TC-PERF-05,Unit; System,TC-PERF-04=Passed; TC-PERF-05=Not run,Partly passed (1/2),Yes
+NFR-SAFE-01,Non-functional,High,Implemented,Non-diagnostic framing; first-run notice,TC-PAT-09; TC-PAT-11,System; Unit,TC-PAT-09=Not run; TC-PAT-11=Not run,Not run,Yes
+NFR-SAFE-02,Non-functional,High,Implemented,Silence over guess on failed gates,TC-CAM-10; TC-UNC-05,Unit,TC-CAM-10=Passed; TC-UNC-05=Not run,Partly passed (1/2),Yes
+NFR-SAFE-03,Non-functional,High,Specified,No uncalibrated probability shown as confidence,TC-UNC-03; TC-SAFE-01,Acceptance; Unit,TC-UNC-03=Blocked; TC-SAFE-01=Not run,Not run,Yes
+NFR-SAFE-04,Non-functional,Medium,Implemented,'Experimental' labels on unvalidated outputs,TC-SAFE-02,System,TC-SAFE-02=Passed,Passed,Yes
+NFR-SEC-01,Non-functional,High,Specified (Target),"Hashed passwords, short-lived tokens, revocable refresh",TC-CLN-02,Integration,TC-CLN-02=Blocked,Blocked (Target),Yes
+NFR-SEC-02,Non-functional,High,Specified (Target),Service-layer authorisation; 404 for unauthorised IDs,TC-CLN-01,Integration,TC-CLN-01=Blocked,Blocked (Target),Yes
+NFR-SEC-03,Non-functional,High,Implemented,"Private storage, allowBackup=false, no frames on disk",TC-CAM-03; TC-SEC-01,System; Unit,TC-CAM-03=Not run; TC-SEC-01=Passed,Partly passed (1/2),Yes
+NFR-SEC-04,Non-functional,High,Implemented,"No secrets in Git; check_no_secrets.py, log redaction",TC-SEC-02,Unit,TC-SEC-02=Passed,Passed,Yes
+NFR-QUAL-01,Non-functional,High,Implemented,"Parity <= 1e-5 features, <= 1e-4 probabilities, <= 0.01 deg",TC-POSE-02; TC-REP-06; TC-KIN-01; TC-KIN-02,Unit; Integration,TC-POSE-02=Passed; TC-REP-06=Passed; TC-KIN-01=Not run; TC-KIN-02=Passed,Partly passed (3/4),Yes
+NFR-QUAL-02,Non-functional,High,Implemented,100% offline sessions; refuse bad bundle; visible storage errors,TC-CLN-04; TC-QUAL-01,System; Unit,TC-CLN-04=Blocked; TC-QUAL-01=Passed,Partly passed (1/2),Yes
+NFR-QUAL-03,Non-functional,High,Implemented,Android-free :core; thresholds traceable,TC-QUAL-02,Unit,TC-QUAL-02=Not run,Not run,Yes
+NFR-QUAL-04,Non-functional,Medium,Partial,"New exercise via bundle data, not UI rewrite",TC-QUAL-03,Inspection,TC-QUAL-03=Not run,Not run,Yes
+NFR-QUAL-05,Non-functional,High,Implemented,"16 KB page alignment, TFLITE_BUILTINS only",TC-QUAL-04,System,TC-QUAL-04=Not run,Not run,Yes
+NFR-QUAL-06,Non-functional,High,Partial,First-time patient usability from 2 m; TalkBack,TC-ASM-08; TC-QUAL-05; TC-QUAL-07; TC-QUAL-06,System; Acceptance,TC-ASM-08=Not run; TC-QUAL-05=Passed; TC-QUAL-07=Not run; TC-QUAL-06=Not run,Partly passed (1/4),Yes
+BR-01,Business rule,n/a,Rule,Only linked clinician prescribes; starter plan labelled non-prescribed,TC-PAT-01; TC-PAT-04; TC-CLN-03,System; Integration,TC-PAT-01=Passed; TC-PAT-04=Blocked; TC-CLN-03=Blocked,Partly passed (1/3),Yes
+BR-02,Business rule,n/a,Rule,Patient owns sessions; access ends with relationship,TC-CLN-01; TC-CLN-07,Integration,TC-CLN-01=Blocked; TC-CLN-07=Blocked,Blocked (Target),Yes
+BR-03,Business rule,n/a,Rule,"Single writer: phone for sessions, clinician for assignments",TC-CLN-05,Integration,TC-CLN-05=Blocked,Blocked (Target),Yes
+BR-04,Business rule,n/a,Rule,Running session uses its plan snapshot,TC-HIS-04; TC-CLN-04; TC-BR-01,Integration; System; Unit,TC-HIS-04=Passed; TC-CLN-04=Blocked; TC-BR-01=Not run,Partly passed (1/3),Yes
+BR-05,Business rule,n/a,Rule,No output enabled before subject-disjoint error measurement,TC-SAFE-02; TC-BR-02,System; Unit,TC-SAFE-02=Passed; TC-BR-02=Passed,Passed,Yes
+BR-06,Business rule,n/a,Rule,Debug replays isolated from patient history,TC-SEC-03,System,TC-SEC-03=Not run,Not run,Yes
+DATA-01,Data,n/a,Implemented,Private internal storage excluded from backups,TC-SEC-01,Unit,TC-SEC-01=Passed,Passed,Yes
+DATA-02,Data,n/a,Partial,bundleId stored on every session,TC-HIS-03,Integration,TC-HIS-03=Passed,Passed,Yes
+DATA-03,Data,n/a,Implemented,"Unmeasured values stored as NULL, not zero",TC-KIN-05; TC-DATA-01,Unit; Integration,TC-KIN-05=Passed; TC-DATA-01=Not run,Partly passed (1/2),Yes
+DATA-04,Data,n/a,Implemented,Explicit Room migrations checked against exported schemas,TC-DATA-02; TC-DATA-04,Integration,TC-DATA-02=Passed; TC-DATA-04=Not run,Partly passed (1/2),Yes
+DATA-05,Data,n/a,Target,Replay runs never written to patient tables,TC-SEC-03,System,TC-SEC-03=Not run,Not run,Yes
+DATA-06,Data,n/a,Target,"Delete cascades to sets, reps, cues, findings",TC-HIS-07; TC-DATA-03,System; Integration,TC-HIS-07=Blocked; TC-DATA-03=Passed,Partly passed (1/2),Yes
+CON-01,Constraint,n/a,Constraint,Single RGB phone camera + onboard sensors only,TC-CON-03,Inspection,TC-CON-03=Not run,Not run,Yes
+CON-02,Constraint,n/a,Constraint,Monitoring aid only; no diagnosis / 'correct form',TC-PAT-11,Unit,TC-PAT-11=Not run,Not run,Yes
+CON-03,Constraint,n/a,Constraint,"Archive is structured metrics, never video",TC-CAM-03,System,TC-CAM-03=Not run,Not run,Yes
+CON-04,Constraint,n/a,Constraint,"UCO data never in Git, logs or APK",TC-SEC-02; TC-SEC-03,Unit; System,TC-SEC-02=Passed; TC-SEC-03=Not run,Partly passed (1/2),Yes
+CON-05,Constraint,n/a,Constraint,Subject-disjoint 16/4/7 split; test evaluated once,TC-BR-02,Unit,TC-BR-02=Passed,Passed,Yes
+CON-06,Constraint,n/a,Constraint,"Same MediaPipe model, version, options as training",TC-POSE-01; TC-CON-01,Integration; Unit,TC-POSE-01=Not run; TC-CON-01=Not run,Not run,Yes
+CON-07,Constraint,n/a,Constraint,New recordings of people need ethics approval and consent,TC-CON-02,Inspection,TC-CON-02=Not run,Not run,Yes
