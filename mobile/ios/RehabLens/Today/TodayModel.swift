@@ -12,8 +12,8 @@ final class TodayModel: ObservableObject {
 
     func load(bundle: Bundle = .main) {
         do {
-            let plan = try StarterPlan.decode(try data(named: "starter_plan", in: bundle))
-            let catalog = try Catalog.decode(try data(named: "catalog_v1", in: bundle))
+            let plan = try StarterPlan.decode(try BundleFiles.data("starter_plan", in: bundle))
+            let catalog = try Catalog.decode(try BundleFiles.data("catalog_v1", in: bundle))
             items = plan.items
             estimatedMinutes = plan.estimatedMinutes
             postures = Dictionary(
@@ -23,12 +23,5 @@ final class TodayModel: ObservableObject {
         } catch {
             loadError = "Could not load today's plan."
         }
-    }
-
-    private func data(named name: String, in bundle: Bundle) throws -> Data {
-        guard let url = bundle.url(forResource: name, withExtension: "json") else {
-            throw CocoaError(.fileNoSuchFile)
-        }
-        return try Data(contentsOf: url)
     }
 }
