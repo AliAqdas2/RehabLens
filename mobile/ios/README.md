@@ -5,7 +5,7 @@ Early iOS port of the RehabLens patient app. The Android app in [`../android`](.
 | Folder | Role | Android equivalent |
 |---|---|---|
 | `RehabLens/` | SwiftUI app: screens, view models, camera | `:app` |
-| `Packages/RehabLensCore/` | Pure Swift logic: contract constants, bundle loading | `:core` |
+| `Packages/RehabLensCore/` | Pure Swift logic: contract constants, bundle loading, joint angle geometry and display conversion | `:core` |
 
 ## Status
 
