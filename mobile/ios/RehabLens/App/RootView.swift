@@ -1,10 +1,11 @@
 import SwiftUI
 
 /// Top-level tabs, matching the Android app: Today, Exercises, Progress, Care team.
+/// Tabs other than Today are placeholders until their screens are ported.
 struct RootView: View {
     var body: some View {
         TabView {
-            PlaceholderScreen(title: "Today", message: "Your plan for today will appear here.")
+            TodayView()
                 .tabItem { Label("Today", systemImage: "clock") }
             PlaceholderScreen(title: "Exercises", message: "The exercise list is coming next.")
                 .tabItem { Label("Exercises", systemImage: "list.bullet") }

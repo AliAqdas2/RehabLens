@@ -22,6 +22,8 @@ targets:
         buildPhase: resources
       - path: ../../artifacts/final_mp_v1/final_mp_v1.json
         buildPhase: resources
+      - path: ../android/app/src/main/assets/starter_plan.json
+        buildPhase: resources
     dependencies:
       - package: RehabLensCore
     info:

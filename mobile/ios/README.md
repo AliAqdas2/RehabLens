@@ -9,7 +9,8 @@ Early iOS port of the RehabLens patient app. The Android app in [`../android`](.
 
 ## Status
 
-Scaffold only. The app opens on a tab bar with placeholder screens. Pose, models and the live session are not ported yet.
+- Done: tab bar, Today screen with the starter plan, core contract, catalog loading, joint angle geometry and display conversion.
+- Next: exercise list, camera preview, MediaPipe pose on iOS, LiteRT models, then the live session engine.
 
 The bundle JSON files are read straight from `artifacts/final_mp_v1/` at build time, as on Android, so there is only one copy in git.
 
