@@ -5,12 +5,13 @@ Early iOS port of the RehabLens patient app. The Android app in [`../android`](.
 | Folder | Role | Android equivalent |
 |---|---|---|
 | `RehabLens/` | SwiftUI app: screens, view models, camera | `:app` |
-| `Packages/RehabLensCore/` | Pure Swift logic: contract constants, bundle loading, joint angle geometry and display conversion | `:core` |
+| `Packages/RehabLensCore/` | Pure Swift logic: contract, bundle loading, joint angles, display conversion, rep counters, tilt | `:core` |
 
 ## Status
 
-- Done: tab bar, Today screen with the starter plan, core contract, catalog loading, joint angle geometry and display conversion.
-- Next: exercise list, camera preview, MediaPipe pose on iOS, LiteRT models, then the live session engine.
+- Done: Today screen with the starter plan, exercise list and details, live session screen with the front camera and the tilt check.
+- Core: contract, catalog and policy loading, joint angle geometry, display conversion, rep and circle counters, tilt maths.
+- Next: MediaPipe pose on iOS, the LiteRT recognizer and angle models, then the live session engine and cues.
 
 The bundle JSON files are read straight from `artifacts/final_mp_v1/` at build time, as on Android, so there is only one copy in git.
 

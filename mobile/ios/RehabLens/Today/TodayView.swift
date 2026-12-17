@@ -3,6 +3,7 @@ import SwiftUI
 
 struct TodayView: View {
     @StateObject private var model = TodayModel()
+    @State private var activeItem: PlanItem?
 
     var body: some View {
         NavigationStack {
@@ -21,15 +22,18 @@ struct TodayView: View {
             }
             .navigationTitle("Today's session")
             .safeAreaInset(edge: .bottom) {
-                Button("Start session") {}
+                Button("Start session") { activeItem = model.items.first }
                     .buttonStyle(.borderedProminent)
                     .controlSize(.large)
                     .frame(maxWidth: .infinity)
                     .padding()
-                    .disabled(true) // live session is not ported yet
+                    .disabled(model.items.isEmpty)
             }
         }
         .task { model.load() }
+        .fullScreenCover(item: $activeItem) { item in
+            LiveSessionView(item: item)
+        }
     }
 }
 
