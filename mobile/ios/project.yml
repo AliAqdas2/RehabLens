@@ -9,12 +9,21 @@ settings:
     SWIFT_VERSION: "5.10"
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
+packages:
+  RehabLensCore:
+    path: Packages/RehabLensCore
 targets:
   RehabLens:
     type: application
     platform: iOS
     sources:
       - path: RehabLens
+      - path: ../../artifacts/final_mp_v1/catalog_v1.json
+        buildPhase: resources
+      - path: ../../artifacts/final_mp_v1/final_mp_v1.json
+        buildPhase: resources
+    dependencies:
+      - package: RehabLensCore
     info:
       path: RehabLens/Resources/Info.plist
       properties:

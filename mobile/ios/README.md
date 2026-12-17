@@ -5,10 +5,20 @@ Early iOS port of the RehabLens patient app. The Android app in [`../android`](.
 | Folder | Role | Android equivalent |
 |---|---|---|
 | `RehabLens/` | SwiftUI app: screens, view models, camera | `:app` |
+| `Packages/RehabLensCore/` | Pure Swift logic: contract constants, bundle loading | `:core` |
 
 ## Status
 
 Scaffold only. The app opens on a tab bar with placeholder screens. Pose, models and the live session are not ported yet.
+
+The bundle JSON files are read straight from `artifacts/final_mp_v1/` at build time, as on Android, so there is only one copy in git.
+
+## Core tests
+
+```bash
+cd mobile/ios/Packages/RehabLensCore
+swift test
+```
 
 ## Build
 
